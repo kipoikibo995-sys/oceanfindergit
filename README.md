@@ -20,6 +20,13 @@ Static files, no server code and no build step.
 - On a computer: open `index.html` in a browser.
 - Deploy: upload the whole folder to any static host (GitHub Pages, Netlify, Vercel, cPanel).
 
+## Make a log book with one command (for the AI team)
+```
+node make-logbook.js --title "Kayak Fishing Log Book" --fields "Date;Launch site" --columns "Time;Species|2;Notes|3" --out "<folder>"
+```
+Writes the PDF, prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
+Needs Node.js only, nothing to install. How to choose fields and columns: `TEAM-GUIDE.md`.
+
 ## Open a log book already filled in (for the OceanFinder office)
 ```
 logbook/index.html?title=Kayak Fishing Log Book&subtitle=...&fields=Date;Launch site&columns=Time;Species|2;Notes|3&trim=6x9&pages=120&rows=18
