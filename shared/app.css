@@ -9,13 +9,15 @@ a { color: var(--teal-dark); }
 .work { display: grid; grid-template-columns: minmax(300px, 440px) 1fr; gap: 24px; max-width: 1180px; margin: 0 auto; padding: 12px 24px 24px; align-items: start; }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px; display: grid; gap: 12px; }
 label { display: grid; gap: 4px; font-weight: 600; font-size: 13px; }
+[hidden] { display: none !important; }
 .hint { font-weight: 400; color: var(--soft); font-size: 12px; }
 code { background: var(--bg); padding: 0 4px; border-radius: 3px; }
 input[type=text], input[type=number], select, textarea { font: inherit; font-weight: 400; color: inherit; padding: 8px 10px; border: 1px solid #b8c3cf; border-radius: 6px; background: #fff; width: 100%; }
 textarea { resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-.row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
 .checks { grid-template-columns: 1fr 1fr; }
+.row:not(:has(> :not([hidden]))) { display: none; }
 .checks label { display: flex; gap: 6px; align-items: center; font-weight: 400; }
 .primary { font: inherit; font-weight: 700; font-size: 16px; padding: 12px; border: 0; border-radius: 8px; background: var(--teal); color: #fff; cursor: pointer; }
 .primary:hover { background: var(--teal-dark); }
@@ -38,4 +40,4 @@ canvas { background: #fff; box-shadow: 0 2px 14px rgba(16, 36, 62, .18); }
 .card strong { font-size: 17px; }
 .card span { color: var(--soft); font-size: 13px; }
 a.card:hover { border-color: var(--teal); }
-@media (max-width: 820px) { .work { grid-template-columns: 1fr; } .preview { position: static; } .row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 820px) { .work { grid-template-columns: 1fr; } .preview { position: static; } }

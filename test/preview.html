@@ -1,21 +1,31 @@
 <!DOCTYPE html>
-<!-- Developer check: the first three pages of a log book side by side. Add ?preset=fishing&trim=8.5x11 -->
+<!-- Developer check: the first three pages side by side.
+     ?maker=logbook&preset=fishing&trim=8.5x11   or   ?maker=journal&style=weekly&trim=6x9 -->
 <html lang="en"><head><meta charset="utf-8"><title>Preview check</title>
 <style>body{margin:8px;background:#ccd;display:flex;gap:8px;align-items:flex-start}canvas{background:#fff}</style></head>
 <body>
 <canvas id="c0"></canvas><canvas id="c1"></canvas><canvas id="c2"></canvas>
 <script src="../vendor/inter-font.js"></script>
 <script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
 <script src="../shared/render.js"></script>
 <script src="../logbook/logbook.js"></script>
+<script src="../journal/journal.js"></script>
 <script>
 var q = new URLSearchParams(location.search);
-var p = OceanLogbook.PRESETS.filter(function (x) { return x.id === (q.get('preset') || 'fishing'); })[0];
+var maker = q.get('maker') === 'journal' ? OceanJournal : OceanLogbook;
+var p = maker.PRESETS.filter(function (x) { return x.id === q.get('preset'); })[0] || (q.get('style') ? {} : maker.PRESETS[1]);
 var o = Object.assign({}, p, { trim: q.get('trim') || '6x9', pages: Number(q.get('pages')) || 120 });
-if (q.get('title')) o.title = q.get('title');
-var book = OceanLogbook.build(o), w = Number(q.get('w')) || 255;
+['title', 'style', 'spacing', 'weekStart'].forEach(function (k) { if (q.get(k)) o[k] = q.get(k); });
+if (q.get('prompts')) o.prompts = q.get('prompts').split(';');
+var book = maker.build(o), w = Number(q.get('w')) || 255;
+var styles = (q.get('styles') || '').split(',').filter(Boolean); // ?maker=journal&styles=lined,dotted,grid shows page 2 of each
 OceanRender.loadPreviewFont().then(function () {
-  [0, 1, 2].forEach(function (i) { OceanRender.toCanvas(document.getElementById('c' + i), book, i, w); });
+  [0, 1, 2].forEach(function (i) {
+    var b = styles[i] ? maker.build(Object.assign({}, o, { style: styles[i] })) : book;
+    if (styles.length && !styles[i]) return;
+    OceanRender.toCanvas(document.getElementById('c' + i), b, styles.length ? 1 : i, w);
+  });
   document.title = 'drawn';
 });
 </script>

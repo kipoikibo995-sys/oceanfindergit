@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Journal &amp; Planner Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Journal &amp; Planner Maker</h1>
+  <p>Pick a page style, check the preview, download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Start from
+      <select id="preset"></select>
+    </label>
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <label>Page style
+      <select id="style"></select>
+    </label>
+    <label id="promptsBox">Prompts <span class="hint">(one per line, up to 6; each gets lines to write on)</span>
+      <textarea id="prompts" rows="5"></textarea>
+    </label>
+    <div class="row">
+      <label id="spacingBox">Line spacing
+        <select id="spacing">
+          <option value="wide">Wide</option>
+          <option value="college">Medium</option>
+          <option value="narrow">Narrow</option>
+        </select>
+      </label>
+      <label id="weekBox">Week starts on
+        <select id="weekStart">
+          <option value="mon">Monday</option>
+          <option value="sun">Sunday</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+      <label>Pages
+        <input id="pages" type="number" min="24" max="828" step="2">
+      </label>
+    </div>
+    <div class="row checks">
+      <label id="dateBox"><input id="dateLine" type="checkbox" checked> Date line on each page</label>
+      <label><input id="numbers" type="checkbox" checked> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" lines</label>
+    </div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="0">Title page</button>
+      <button type="button" data-page="1" class="on">Left page</button>
+      <button type="button" data-page="2">Right page</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title and words you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="journal.js"></script>
+<script>
+(function () {
+  var $ = OceanUI.$;
+  var ui = OceanUI.mount({
+    build: OceanJournal.build,
+    read: function () {
+      return {
+        title: $('title').value, subtitle: $('subtitle').value, style: $('style').value,
+        prompts: $('prompts').value.split('\n'), spacing: $('spacing').value, weekStart: $('weekStart').value,
+        dateLine: $('dateLine').checked, trim: $('trim').value, pages: $('pages').value,
+        pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+      };
+    }
+  });
+
+  OceanJournal.PRESETS.forEach(function (p) { $('preset').add(new Option(p.name, p.id)); });
+  OceanJournal.STYLES.forEach(function (s) { $('style').add(new Option(s.name, s.id)); });
+
+  // Only the settings the chosen page style uses are shown.
+  function show() {
+    var s = $('style').value, on = function (id, yes) { $(id).hidden = !yes; };
+    on('promptsBox', s === 'prompts');
+    on('spacingBox', s === 'lined' || s === 'prompts');
+    on('weekBox', s === 'weekly' || s === 'monthly');
+    on('dateBox', s === 'lined' || s === 'dotted' || s === 'grid' || s === 'prompts');
+  }
+  function usePreset(id) {
+    var p = OceanJournal.PRESETS.filter(function (x) { return x.id === id; })[0] || OceanJournal.PRESETS[0];
+    $('preset').value = p.id;
+    $('title').value = p.title; $('subtitle').value = p.subtitle; $('style').value = p.style;
+    $('prompts').value = (p.prompts || ['Today I am grateful for', 'What would make today great', 'Something good that happened today']).join('\n');
+    $('spacing').value = p.style === 'prompts' ? 'college' : 'wide';
+    $('dateLine').checked = p.dateLine !== false;
+    show();
+  }
+  $('preset').addEventListener('change', function () { usePreset(this.value); ui.draw(); });
+  $('style').addEventListener('change', function () { $('spacing').value = this.value === 'prompts' ? 'college' : 'wide'; show(); ui.draw(); });
+
+  // Defaults, then anything passed in the link
+  // (?style=prompts&title=...&subtitle=...&prompts=One;Two&spacing=college&weekStart=sun&dateLine=0&trim=6x9&pages=120)
+  var q = new URLSearchParams(location.search);
+  var byStyle = OceanJournal.PRESETS.filter(function (p) { return p.style === q.get('style'); })[0];
+  usePreset(q.get('preset') || (byStyle ? byStyle.id : 'lined'));
+  ['title', 'subtitle'].forEach(function (k) { if (q.get(k)) $(k).value = q.get(k); });
+  if (q.get('style') && OceanJournal.STYLES.some(function (s) { return s.id === q.get('style'); })) {
+    $('style').value = q.get('style'); $('spacing').value = q.get('style') === 'prompts' ? 'college' : 'wide';
+  }
+  if (q.get('prompts')) $('prompts').value = q.get('prompts').split(';').join('\n');
+  ['spacing', 'weekStart'].forEach(function (k) { if (q.get(k) && $(k).querySelector('option[value="' + q.get(k).replace(/[^a-z]/g, '') + '"]')) $(k).value = q.get(k); });
+  if (q.get('dateLine')) $('dateLine').checked = q.get('dateLine') !== '0' && q.get('dateLine') !== 'false';
+  if (q.get('trim')) $('trim').value = OceanKDP.trim(q.get('trim')).id;
+  if (parseInt(q.get('pages'), 10)) $('pages').value = parseInt(q.get('pages'), 10);
+  show();
+  ui.start();
+})();
+</script>
+</body>
+</html>

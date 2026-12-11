@@ -1,4 +1,4 @@
-// Builds log books and checks each PDF against the KDP rules in shared/kdp.js.
+// Builds log books and journals and checks each PDF against the KDP rules in shared/kdp.js.
 // Run: node test/check.mjs      (sample PDFs land in test/out/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -13,6 +13,7 @@ const fonts = require('../vendor/inter-font.js');
 const KDP = require('../shared/kdp.js');
 const Render = require('../shared/render.js');
 const Logbook = require('../logbook/logbook.js');
+const Journal = require('../journal/journal.js');
 
 const out = path.join(here, 'out');
 fs.mkdirSync(out, { recursive: true });
@@ -21,6 +22,8 @@ const fail = (name, msg) => { failed++; console.log('FAIL ' + name + ': ' + msg)
 
 const cases = [];
 for (const p of Logbook.PRESETS) cases.push({ ...p, trim: '6x9', pages: 120 });
+for (const p of Journal.PRESETS) cases.push({ ...p, id: 'journal-' + p.id, maker: Journal, trim: '6x9', pages: 120 });
+for (const st of Journal.STYLES) for (const trim of ['5x8', '8.5x11']) cases.push({ id: 'journal-' + st.id, maker: Journal, title: st.name, style: st.id, trim, pages: trim === '5x8' ? 24 : 590, weekStart: 'sun', spacing: 'narrow', prompts: ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'] });
 cases.push({ ...Logbook.PRESETS[1], trim: '8.5x11', pages: 200 });
 cases.push({ ...Logbook.PRESETS[2], trim: '5x8', pages: 24 });
 cases.push({ ...Logbook.PRESETS[3], trim: '8.5x11', pages: 9999 });   // must clamp to 590
@@ -29,10 +32,11 @@ cases.push({ id: 'long', title: 'The Extraordinarily Long Title Of A Very Specif
 
 for (const c of cases) {
   const name = `${c.id} ${c.trim} ${c.pages}p`;
-  const book = Logbook.build(c);
+  const book = (c.maker || Logbook).build(c);
   const s = book.setup, t = s.trim;
   const { bytes, cut } = await Render.toPdf(book, { PDFLib, fontkit, fonts });
-  fs.writeFileSync(path.join(out, book.fileName), bytes);
+  fs.writeFileSync(path.join(out, c.id + '-' + book.fileName), bytes);
+  if (book.pages.some((_, i) => i > 0 && Render.flat(book, i).length < 5)) fail(name, 'a page is almost empty');
 
   // 1. page count: even, 24..max for the trim
   if (s.pages % 2 || s.pages < 24 || s.pages > t.maxPages) fail(name, 'page count ' + s.pages);
@@ -47,12 +51,13 @@ for (const c of cases) {
 
   // 3. nothing inside KDP's minimum margins; line weight and font size at or above the minimum
   const gut = KDP.minGutter(s.pages) * 72, edge = 0.25 * 72, W = t.w * 72, H = t.h * 72;
-  book.pages.forEach((steps, i) => {
+  book.pages.forEach((_, i) => {
+    const steps = Render.flat(book, i);
     const right = i % 2 === 0;
     const minX = right ? gut : edge, maxX = W - (right ? edge : gut);
     for (const o of steps) {
-      const xs = o.t === 'line' ? [o.x1, o.x2] : o.t === 'rect' ? [o.x, o.x + o.w] : [o.x];
-      const ys = o.t === 'line' ? [o.y1, o.y2] : o.t === 'rect' ? [o.y, o.y + o.h] : [o.y - o.size, o.y];
+      const xs = o.t === 'line' ? [o.x1, o.x2] : o.t === 'rect' ? [o.x, o.x + o.w] : o.t === 'dot' ? [o.x - o.r, o.x + o.r] : [o.x];
+      const ys = o.t === 'line' ? [o.y1, o.y2] : o.t === 'rect' ? [o.y, o.y + o.h] : o.t === 'dot' ? [o.y - o.r, o.y + o.r] : [o.y - o.size, o.y];
       if (Math.min(...xs) < minX - 0.01 || Math.max(...xs) > maxX + 0.01 || Math.min(...ys) < edge - 0.01 || Math.max(...ys) > H - edge + 0.01) {
         fail(name, `page ${i + 1}: ${o.t} outside the margins`); return;
       }

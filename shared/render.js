@@ -2,7 +2,9 @@
    or a canvas preview. Every maker builds pages with the same few steps:
      { t: 'line', x1, y1, x2, y2, w, gray }
      { t: 'rect', x, y, w, h, line, gray, fill }       fill/gray: 0 = black, 1 = white
+     { t: 'dot',  x, y, r, gray }
      { t: 'text', x, y, s, size, bold, align, maxW, gray }   y is the baseline
+     { t: 'tpl',  key }      draws book.templates[key]; in the PDF its lines are stored once
    Units are points, origin at the top left of the page. */
 (function (root) {
   'use strict';
@@ -27,7 +29,17 @@
 
   function lineW(w) { return Math.max(KDP.MIN_LINE_PT, w || KDP.MIN_LINE_PT); }
 
-  // book: { wPt, hPt, pages: [[step...]] }  ->  { bytes, cut: [texts that had to be cut] }
+  // Every step of one page, with templates opened up.
+  function flat(book, index) {
+    var out = [];
+    (book.pages[index] || []).forEach(function (o) {
+      if (o.t === 'tpl') Array.prototype.push.apply(out, (book.templates || {})[o.key] || []);
+      else out.push(o);
+    });
+    return out;
+  }
+
+  // book: { wPt, hPt, pages: [[step...]], templates }  ->  { bytes, cut: [texts that had to be cut] }
   async function toPdf(book, libs) {
     libs = libs || {};
     var PDFLib = libs.PDFLib || root.PDFLib, fontkit = libs.fontkit || root.fontkit, fonts = libs.fonts || root.OCEAN_FONTS;
@@ -38,9 +50,7 @@
     var bold = await doc.embedFont(bytes(fonts.bold), { subset: false });
     var g = PDFLib.grayscale, H = book.hPt, cut = [];
 
-    for (var p = 0; p < book.pages.length; p++) {
-      var page = doc.addPage([book.wPt, book.hPt]);
-      var steps = book.pages[p];
+    function shapes(page, steps) {
       for (var i = 0; i < steps.length; i++) {
         var o = steps[i];
         if (o.t === 'line') {
@@ -50,16 +60,45 @@
           if (o.fill != null) r.color = g(o.fill);
           if (o.line !== 0) { r.borderWidth = lineW(o.line); r.borderColor = g(o.gray || 0); }
           page.drawRectangle(r);
-        } else if (o.t === 'text') {
-          var f = o.bold ? bold : reg;
-          var m = fit(function (s, z) { return f.widthOfTextAtSize(s, z); }, o.s, o.size, o.maxW);
-          if (m.cut) cut.push(o.s);
-          if (!m.s) continue;
-          var w = f.widthOfTextAtSize(m.s, m.size);
-          var x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x;
-          page.drawText(m.s, { x: x, y: H - o.y, size: m.size, font: f, color: g(o.gray || 0) });
+        } else if (o.t === 'dot') {
+          page.drawCircle({ x: o.x, y: H - o.y, size: o.r, color: g(o.gray || 0) });
         }
       }
+    }
+    function texts(page, steps) {
+      for (var i = 0; i < steps.length; i++) {
+        var o = steps[i];
+        if (o.t !== 'text') continue;
+        var f = o.bold ? bold : reg;
+        var m = fit(function (s, z) { return f.widthOfTextAtSize(s, z); }, o.s, o.size, o.maxW);
+        if (m.cut && cut.indexOf(o.s) < 0) cut.push(o.s);
+        if (!m.s) continue;
+        var w = f.widthOfTextAtSize(m.s, m.size);
+        var x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x;
+        page.drawText(m.s, { x: x, y: H - o.y, size: m.size, font: f, color: g(o.gray || 0) });
+      }
+    }
+
+    // The lines of each template go into the file once and are stamped on every page that uses it.
+    var keys = Object.keys(book.templates || {}), stamp = {};
+    if (keys.length) {
+      var tdoc = await PDFLib.PDFDocument.create();
+      keys.forEach(function (k) { shapes(tdoc.addPage([book.wPt, book.hPt]), book.templates[k]); });
+      var embedded = await doc.embedPdf(await tdoc.save(), keys.map(function (k, i) { return i; }));
+      keys.forEach(function (k, i) { stamp[k] = embedded[i]; });
+    }
+
+    for (var p = 0; p < book.pages.length; p++) {
+      var page = doc.addPage([book.wPt, book.hPt]);
+      var steps = book.pages[p];
+      for (var i = 0; i < steps.length; i++) {
+        if (steps[i].t === 'tpl' && stamp[steps[i].key]) {
+          page.drawPage(stamp[steps[i].key], { x: 0, y: 0 });
+          texts(page, book.templates[steps[i].key]);
+        }
+      }
+      shapes(page, steps);
+      texts(page, steps);
     }
     return { bytes: await doc.save(), cut: cut };
   }
@@ -89,7 +128,7 @@
     c.fillStyle = '#fff';
     c.fillRect(0, 0, book.wPt, book.hPt);
     var gray = function (v) { var n = Math.round((v || 0) * 255); return 'rgb(' + n + ',' + n + ',' + n + ')'; };
-    var steps = book.pages[pageIndex] || [], cut = [];
+    var steps = flat(book, pageIndex), cut = [];
     for (var i = 0; i < steps.length; i++) {
       var o = steps[i];
       if (o.t === 'line') {
@@ -98,10 +137,12 @@
       } else if (o.t === 'rect') {
         if (o.fill != null) { c.fillStyle = gray(o.fill); c.fillRect(o.x, o.y, o.w, o.h); }
         if (o.line !== 0) { c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.line); c.strokeRect(o.x, o.y, o.w, o.h); }
+      } else if (o.t === 'dot') {
+        c.fillStyle = gray(o.gray); c.beginPath(); c.arc(o.x, o.y, o.r, 0, Math.PI * 2); c.fill();
       } else if (o.t === 'text') {
         var font = function (z) { return (o.bold ? '700 ' : '400 ') + z + 'px OceanInter, Arial, sans-serif'; };
         var m = fit(function (s, z) { c.font = font(z); return c.measureText(s).width; }, o.s, o.size, o.maxW);
-        if (m.cut) cut.push(o.s);
+        if (m.cut && cut.indexOf(o.s) < 0) cut.push(o.s);
         c.font = font(m.size); c.fillStyle = gray(o.gray);
         c.textAlign = o.align || 'left'; c.textBaseline = 'alphabetic';
         c.fillText(m.s, o.x, o.y);
@@ -110,7 +151,7 @@
     return cut;
   }
 
-  var api = { toPdf: toPdf, toCanvas: toCanvas, loadPreviewFont: loadPreviewFont, fit: fit };
+  var api = { toPdf: toPdf, toCanvas: toCanvas, loadPreviewFont: loadPreviewFont, fit: fit, flat: flat };
   root.OceanRender = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
