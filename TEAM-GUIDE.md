@@ -1,7 +1,10 @@
-# Guide for the AI team: making a log book for the customer
+# Guide for the AI team: making a book for the customer
 
 You make the book with one command, check the answer, then open the web page so the customer can look and change it.
 Do not fill in the web form by hand and do not click Download yourself: the save window is not visible to you.
+
+Two kinds are ready: log books (`make-logbook.js`, steps 1 to 4) and journals & planners (`make-journal.js`, last section).
+A log book is a table of entries; a journal is pages to write on; a planner is pages to plan a day, week or month.
 
 ## 1. Decide the book (from the niche the customer researched)
 - **Title and subtitle**: use the customer's pick from the title ideas, or ask. Never use a brand, a character,
@@ -37,3 +40,18 @@ ready layout; any option you add replaces that part. `node make-logbook.js --hel
   white paper, and the spine width and full cover size for the cover.
 - Say plainly: this is the interior only, the cover and the listing are separate; look at KDP's Print
   Previewer before publishing; nothing here promises sales.
+
+## Journals and planners
+```
+node make-journal.js --title "Gratitude Journal for Nurses" --subtitle "Three minutes after every shift" --style prompts --prompts "Today I am grateful for;A patient who made me smile;How I will rest tonight" --trim 6x9 --pages 120 --out "<customer's niche folder>"
+```
+- `--style`: `lined`, `dotted`, `grid` (plain notebooks), `prompts` (guided journal), `daily`, `weekly`, `monthly` (undated planners).
+- **Prompts** (only for `prompts`): 2 to 4 is best, 6 at most. Each is a short line a person can answer by hand
+  every day, written for this niche. Write your own: never copy the prompts of a book that is on sale.
+- One page style per book: every page after the title page is the same. A planner that mixes monthly and
+  weekly pages cannot be made yet; say so if the customer asks.
+- `--spacing wide|college|narrow` for lined and prompts pages, `--week-start mon|sun` for weekly and monthly,
+  `--no-date` to drop the date line. `--preset` (lined, dotted, grid, gratitude, reflection, daily, weekly,
+  monthly) starts from a ready book.
+- Trim: `6x9` for journals, `8.5x11` for daily and weekly planners with a lot to write.
+- The answer, the exit codes and what to tell the customer are the same as for a log book.

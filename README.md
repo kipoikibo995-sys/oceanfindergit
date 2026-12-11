@@ -4,8 +4,9 @@ Small web tools that make print-ready KDP paperback interiors. One kind of book 
 
 | Kind | State |
 |---|---|
-| Log books | ready (`logbook/`) |
-| Journals & planners, puzzle & activity, coloring, kids workbooks, kids activity | not built yet |
+| Log books | ready (`logbook/`, `make-logbook.js`) |
+| Journals & planners | ready (`journal/`, `make-journal.js`): lined, dot grid, graph, guided journal with prompts, daily, weekly, monthly |
+| Puzzle & activity, coloring, kids workbooks, kids activity | not built yet |
 
 ## What the customer gets
 A PDF interior that follows KDP's paperback rules: exact trim size (no bleed), mirrored margins with the
@@ -20,32 +21,38 @@ Static files, no server code and no build step.
 - On a computer: open `index.html` in a browser.
 - Deploy: upload the whole folder to any static host (GitHub Pages, Netlify, Vercel, cPanel).
 
-## Make a log book with one command (for the AI team)
+## Make a book with one command (for the AI team)
 ```
 node make-logbook.js --title "Kayak Fishing Log Book" --fields "Date;Launch site" --columns "Time;Species|2;Notes|3" --out "<folder>"
+node make-journal.js --title "Gratitude Journal for Nurses" --style prompts --prompts "Today I am grateful for;A patient who made me smile" --out "<folder>"
 ```
-Writes the PDF, prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
+Each writes the PDF and prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
 Needs Node.js only, nothing to install. How to choose fields and columns: `TEAM-GUIDE.md`.
 
-## Open a log book already filled in (for the OceanFinder office)
+## Open a book already filled in (for the OceanFinder office)
 ```
 logbook/index.html?title=Kayak Fishing Log Book&subtitle=...&fields=Date;Launch site&columns=Time;Species|2;Notes|3&trim=6x9&pages=120&rows=18
 ```
 `fields` and `columns` are separated by `;`. `|3` makes a column three times wider. `preset=fishing` starts from a built-in layout
 (blank, fishing, workout, mileage, bp, reading, visitor, expense, inventory). Encode the values as a URL.
+```
+journal/index.html?title=...&style=prompts&prompts=First;Second&spacing=college&weekStart=sun&dateLine=0&trim=6x9&pages=120
+```
+The `link` each command prints is already in this form.
 
 ## Check
 ```
 node test/check.mjs
 ```
-Builds 14 log books into `test/out/` and checks page count, page size, margins, font size and embedded fonts.
+Builds 36 log books and journals into `test/out/` and checks page count, page size, margins, font size and embedded fonts.
 `test/preview.html` shows the first three pages side by side.
 
 ## Files
 - `shared/kdp.js`: KDP trim sizes, page limits, gutter table, spine formula. Read on 2026-12-11 from
   https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6 and https://kdp.amazon.com/en_US/help/topic/G201857950
 - `shared/render.js`: turns pages into a PDF (pdf-lib) or a canvas preview. Every new maker reuses it.
-- `logbook/logbook.js`: lays out the log book pages.
+- `shared/layout.js`: page frame, title page, book assembly. `shared/ui.js`: the web page parts. `shared/cli.js`: the command parts.
+- `logbook/logbook.js`, `journal/journal.js`: lay out the pages of each kind.
 - `vendor/`: pdf-lib and fontkit (MIT), Inter font (SIL OFL 1.1). Licences are in the folder.
 
 ## Notes
