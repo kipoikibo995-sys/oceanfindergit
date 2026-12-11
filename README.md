@@ -15,6 +15,10 @@ gutter KDP asks for at that page count, an even page count between 24 and the li
 embedded fonts, lines of 0.75 pt or more, text of 7 pt or more. The page also shows what to type into KDP
 (trim size, bleed, page count) and the spine width and full cover size for the cover.
 
+Every book also gets the pages around it, each one optional: the author's name on the title page, a copyright
+page, a how-to page (a ready text or the customer's own), a contents page (puzzle books), and a last page with
+a thank-you note, about the author and the author's other books.
+
 It does not make the cover or the listing.
 
 ## Run it
@@ -49,14 +53,14 @@ The `link` each command prints is already in this form.
 ```
 node test/check.mjs
 ```
-Takes about two minutes. Builds 48 log books, journals and puzzle books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall).
+Takes about two and a half minutes. Builds 54 log books, journals and puzzle books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall).
 `test/preview.html` shows the first three pages side by side.
 
 ## Files
 - `shared/kdp.js`: KDP trim sizes, page limits, gutter table, spine formula. Read on 2026-12-11 from
   https://kdp.amazon.com/en_US/help/topic/GVBQ3CMEQW3W2VL6 and https://kdp.amazon.com/en_US/help/topic/G201857950
 - `shared/render.js`: turns pages into a PDF (pdf-lib) or a canvas preview. Every new maker reuses it.
-- `shared/layout.js`: page frame, title page, book assembly. `shared/ui.js`: the web page parts. `shared/cli.js`: the command parts.
+- `shared/layout.js`: page frame, title page, book assembly. `shared/extras.js`: copyright, how-to, contents and thank-you pages. `shared/ui.js`: the web page parts. `shared/cli.js`: the command parts.
 - `logbook/logbook.js`, `journal/journal.js`, `puzzle/puzzle.js`: lay out the pages of each kind. `puzzle/generate.js` makes the puzzles.
 - `vendor/`: pdf-lib and fontkit (MIT), Inter font (SIL OFL 1.1). Licences are in the folder.
 

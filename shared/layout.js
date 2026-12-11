@@ -70,6 +70,11 @@
         y += 17;
       });
     }
+    if (o.author) {
+      y += 12;
+      steps.push({ t: 'text', x: a.cx, y: y, s: o.author, size: 13, align: 'center', maxW: a.w - 40 });
+      y += 18;
+    }
     var labels = o.ownerFields || ['Name', 'Phone', 'Email'];
     var oy = Math.max(f.H * 0.66, y + 30);
     if (o.owner !== false && oy + 34 + (labels.length - 1) * 30 + 12 < bottom) {
@@ -84,15 +89,23 @@
     return steps;
   }
 
-  // A title page, then the same body on every page (one drawing for right-hand pages, one for left).
+  // Title page, copyright page, how-to page, then the same body on every page (one drawing for right-hand
+  // pages, one for left), then the thank-you page. o.extras says which of them the customer wants.
   // body(area, index) returns the steps of one page.
   function assemble(f, o, body) {
+    var E = root.OceanExtras || require('./extras.js');
+    var x = o.extras || E.read({}, '');
     var book = { wPt: f.W, hPt: f.H, pages: [titlePage(f, o)], templates: { R: body(f.area(2), 2), L: body(f.area(1), 1) } };
-    for (var i = 1; i < f.pages; i++) {
-      var page = [{ t: 'tpl', key: i % 2 === 0 ? 'R' : 'L' }];
-      numberPage(f, page, i);
-      book.pages.push(page);
+    var index = { title: 0 }, here = function () { return f.area(book.pages.length); };
+    if (x.copyright) { index.copyright = book.pages.length; book.pages.push(E.copyrightPage(here(), x, o.title)); }
+    if (x.howTo.length) { index.howto = book.pages.length; book.pages.push(numberPage(f, E.textPage(here(), 'How to use this book', x.howTo), book.pages.length)); }
+    var back = E.hasBack(x) ? 1 : 0;
+    index.first = book.pages.length;
+    while (book.pages.length < f.pages - back) {
+      book.pages.push(numberPage(f, [{ t: 'tpl', key: book.pages.length % 2 === 0 ? 'R' : 'L' }], book.pages.length));
     }
+    if (back) { index.last = book.pages.length; book.pages.push(E.thanksPage(here(), x)); }
+    book.index = index;
     return finish(f, book, o);
   }
 

@@ -5,6 +5,15 @@
   'use strict';
   var need = function (name, file) { return root[name] || (typeof require !== 'undefined' ? require(file) : null); };
   var L = need('OceanLayout', '../shared/layout.js');
+  var E = need('OceanExtras', '../shared/extras.js');
+  var UNDATED = 'The pages have no dates printed on them: write the date yourself and start whenever you like. A missed day leaves no empty page.';
+  var HOWTO = {
+    lined: [], dotted: [], grid: [],
+    prompts: ['Every page asks the same questions. Answer them in a few words or a few lines: there are no wrong answers.', 'Write the date at the top. If you miss a day, pick up where you left off.', 'Read back over old pages now and then. It shows how far you have come.'],
+    daily: ['One page for one day. ' + UNDATED, 'Start with the three things that matter most, then block the hours for them in the schedule.', 'Tick off the to-do list as you go and move what is left to tomorrow.'],
+    weekly: ['One page for one week. ' + UNDATED, 'On the first day, write the fixed appointments, then the two or three things the week is for.', 'Use the Notes box for what does not belong to a single day.'],
+    monthly: ['One page for one month. ' + UNDATED, 'Write the day numbers in the squares to match the month, then add birthdays, deadlines and trips.', 'Use the Notes lines for goals and for what moves to the next month.']
+  };
 
   var STYLES = [
     { id: 'lined', name: 'Lined pages' },
@@ -145,8 +154,9 @@
       prompts: (o.prompts || []).map(function (p) { return String(p).trim(); }).filter(Boolean).slice(0, 6)
     };
     var title = String(o.title || 'Journal').trim();
+    var x = E.read(o, HOWTO[style]);
     var book = L.assemble(f, {
-      title: title, subtitle: o.subtitle, owner: o.ownerLines, ownerFields: ['Name', 'Phone', 'Email'], kind: 'journal', paper: o.paper
+      extras: x, author: x.author, title: title, subtitle: o.subtitle, owner: o.ownerLines, ownerFields: ['Name', 'Phone', 'Email'], kind: 'journal', paper: o.paper
     }, function (a) { return draw[style](a, opt); });
     book.style = style;
     if (style === 'prompts') {

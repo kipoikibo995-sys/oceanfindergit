@@ -4,6 +4,8 @@
   'use strict';
   var need = function (name, file) { return root[name] || (typeof require !== 'undefined' ? require(file) : null); };
   var L = need('OceanLayout', '../shared/layout.js');
+  var E = need('OceanExtras', '../shared/extras.js');
+  var HOWTO = ['Fill in the line at the top of the page, then use one row for each entry.', 'Write it down at the time, while the details are fresh. A few words are enough.', 'The pages are numbered, so you can note where an important entry is and find it again.'];
 
   // Starting points only; the customer edits every word.
   var PRESETS = [
@@ -86,8 +88,9 @@
       return steps;
     }
 
+    var x = E.read(o, HOWTO);
     var book = L.assemble(f, {
-      title: title, subtitle: o.subtitle, owner: o.ownerLines, ownerFields: ['Name', 'Phone', 'Email', 'Dates covered'], kind: 'log-book', paper: o.paper
+      extras: x, author: x.author, title: title, subtitle: o.subtitle, owner: o.ownerLines, ownerFields: ['Name', 'Phone', 'Email', 'Dates covered'], kind: 'log-book', paper: o.paper
     }, body);
     book.rows = rows;
     if (rowHeight < 15) book.warnings.push('Rows are only ' + (rowHeight / 72).toFixed(2) + ' in high: hard to write in. Use fewer rows per page.');

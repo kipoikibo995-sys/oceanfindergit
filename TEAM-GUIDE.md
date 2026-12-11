@@ -76,3 +76,18 @@ node make-puzzle.js --title "Mazes for Rainy Days" --type maze --difficulty medi
 - `warnings` tells you about words that were left out, puzzles with too few words, and books that needed
   note pages to reach 24 pages. Fix the lists and run again.
 - The answer, the exit codes and what to tell the customer are the same as for a log book.
+
+## The pages around the book (every kind)
+Every book gets a title page, a copyright page, a how-to page and a thank-you page by itself; puzzle books
+also get a contents page. You only add what is the customer's own:
+- `--author "Pen Name"`: always ask the customer for it. It is printed on the title page and the copyright page.
+  Without it the copyright line has no name.
+- `--about "First paragraph|Second paragraph"` and `--also-by "Title one;Title two"`: only if the customer gives
+  them. They go on the last page. Never invent a biography or book titles.
+- `--how-to "Paragraph|Paragraph"`: only when the ready text does not fit this book. Plain lined, dot and
+  graph notebooks have no how-to page unless you give one.
+- `--year 2026` if the customer wants a year other than this one.
+- `--no-copyright`, `--no-how-to`, `--no-contents`, `--no-thanks` leave a page out.
+- The answer lists the pages that were added in `extraPages`. These pages count toward the page total.
+- The thank-you note asks for an honest review and promises nothing in return. Do not change it into an
+  offer of a gift or a discount for a review: stores forbid that.

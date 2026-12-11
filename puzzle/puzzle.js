@@ -6,6 +6,7 @@
   var L = need('OceanLayout', '../shared/layout.js');
   var KDP = need('OceanKDP', '../shared/kdp.js');
   var G = need('OceanPuzzleGen', './generate.js');
+  var E = need('OceanExtras', '../shared/extras.js');
 
   var TYPES = [
     { id: 'sudoku', name: 'Sudoku', one: 'Puzzle', perSolutionPage: 6 },
@@ -70,18 +71,7 @@
     if (y1 === y2) steps.push({ t: 'line', x1: Math.min(x1, x2) - h, y1: y1, x2: Math.max(x1, x2) + h, y2: y2, w: w, gray: gray || 0 });
     else steps.push({ t: 'line', x1: x1, y1: Math.min(y1, y2) - h, x2: x2, y2: Math.max(y1, y2) + h, w: w, gray: gray || 0 });
   }
-  function heading(steps, a, left, right) {
-    steps.push({ t: 'text', x: a.x0, y: a.y0 + 13, s: left, size: 13, bold: true, maxW: a.w * 0.72 });
-    if (right) steps.push({ t: 'text', x: a.x1, y: a.y0 + 13, s: right, size: 9, align: 'right', gray: 0.3, maxW: a.w * 0.26 });
-    return a.y0 + 26;
-  }
-  function paragraph(steps, a, y, text, size) {
-    L.wrap(text, Math.floor(a.w / (size * 0.5))).forEach(function (ln) {
-      steps.push({ t: 'text', x: a.x0, y: y, s: ln, size: size, maxW: a.w });
-      y += size * 1.5;
-    });
-    return y + size * 0.6;
-  }
+  var heading = function (steps, a, left, right) { return E.heading(steps, a, left, right); };
   // slots for small solutions under y: cols x rows boxes
   function slots(a, y, cols, rows) {
     var gap = 14, w = (a.w - gap * (cols - 1)) / cols, h = (a.y1 - y - gap * (rows - 1)) / rows, out = [];
@@ -180,10 +170,12 @@
     var asked = type.id === 'wordsearch' ? lists.length : Math.round(Number(o.count) || (type.id === 'maze' ? 60 : 100));
     var per = type.id === 'wordsearch' ? (trim.w < 6 ? 2 : 6) : type.perSolutionPage;
     var notes = [];
+    var x = E.read(o, HOWTO[type.id]);
+    var frontCount = (x.copyright ? 1 : 0) + (x.contents ? 1 : 0) + (x.howTo.length ? 1 : 0), backCount = E.hasBack(x) ? 1 : 0;
 
     // how many puzzles fit: title + how-to + one page each + solution pages
     var count = Math.max(1, Math.min(asked, MAX_PUZZLES));
-    var total = function (n) { return 2 + n + Math.ceil(n / per); };
+    var total = function (n) { return 1 + frontCount + n + Math.ceil(n / per) + backCount; };
     while (total(count) > trim.maxPages) count--;
     if (count < asked) notes.push('Only ' + count + ' of ' + asked + ' puzzles fit in one book.');
     if (lists) lists = lists.slice(0, count);
@@ -202,14 +194,17 @@
     var levelName = level.charAt(0).toUpperCase() + level.slice(1);
     var add = function (steps) { book.pages.push(L.numberPage(f, steps, book.pages.length)); };
 
-    // page 1 and 2
-    book.pages.push(L.titlePage(f, { title: o.title, subtitle: o.subtitle, owner: o.ownerLines, ownerFields: ['Name'] }));
-    (function () {
-      var a = f.area(1), steps = [], y = heading(steps, a, 'How to play') + 14;
-      HOWTO[type.id].forEach(function (p) { y = paragraph(steps, a, y, p, 11); });
-      y = paragraph(steps, a, y + 6, 'Level: ' + levelName + '.   ' + type.one + 's in this book: ' + count + '.', 11);
-      add(steps);
-    })();
+    // title page, then the front pages the customer wants
+    var where = { title: 0 };
+    book.pages.push(L.titlePage(f, { title: o.title, subtitle: o.subtitle, author: x.author, owner: o.ownerLines, ownerFields: ['Name'] }));
+    if (x.copyright) { where.copyright = book.pages.length; book.pages.push(E.copyrightPage(f.area(book.pages.length), x, String(o.title || ''))); }
+    var contentsAt = -1;
+    if (x.contents) { contentsAt = where.contents = book.pages.length; book.pages.push([]); } // filled in once the page numbers are known
+    if (x.howTo.length) {
+      where.howto = book.pages.length;
+      add(E.textPage(f.area(book.pages.length), 'How to play', x.howTo.concat(['Level: ' + levelName + '.   ' + type.one + 's in this book: ' + count + '.'])));
+    }
+    where.first = book.pages.length;
 
     // sudoku grids are the same drawing on every page: stored once per side
     if (type.id === 'sudoku') ['L', 'R'].forEach(function (side) {
@@ -247,6 +242,7 @@
     });
 
     // solutions, several to a page
+    where.solutions = book.pages.length;
     for (var s = 0; s < items.length; s += per) {
       var index = book.pages.length, a = f.area(index), side = index % 2 === 0 ? 'R' : 'L', steps = [];
       var y = heading(steps, a, 'Solutions'), group = items.slice(s, s + per);
@@ -265,12 +261,21 @@
     }
 
     // note pages, only when the book would otherwise be under 24 pages or odd
-    while (book.pages.length < f.pages) {
+    while (book.pages.length < f.pages - backCount) {
       var ai = f.area(book.pages.length), st = [], yn = heading(st, ai, 'Notes');
       for (var ly = yn + 24; ly <= ai.y1; ly += 24) st.push({ t: 'line', x1: ai.x0, y1: ly, x2: ai.x1, y2: ly, w: 0.75, gray: 0.45 });
       add(st);
     }
 
+    if (backCount) { where.last = book.pages.length; book.pages.push(E.thanksPage(f.area(book.pages.length), x)); }
+    if (contentsAt >= 0) {
+      var entries = [];
+      if (where.howto != null) entries.push({ label: 'How to play', page: where.howto + 1 });
+      entries.push({ label: type.one + 's 1 to ' + count, page: where.first + 1 });
+      entries.push({ label: 'Solutions', page: where.solutions + 1 });
+      book.pages[contentsAt] = L.numberPage(f, E.contentsPage(f.area(contentsAt), entries), contentsAt);
+    }
+    book.index = where;
     L.finish(f, book, { title: o.title, kind: type.id + '-book', paper: o.paper });
     book.warnings = notes;
     if (type.id === 'wordsearch') {
@@ -280,7 +285,6 @@
       var thin = items.filter(function (it) { return it.placed.length < 6; }).length;
       if (thin) book.warnings.push(thin + ' puzzle(s) have fewer than 6 words. 10 to 18 words per puzzle reads best.');
     }
-    book.firstSolution = 2 + count;
     book.type = type.id; book.count = count; book.seed = seed; book.level = level; book.items = items;
     return book;
   }

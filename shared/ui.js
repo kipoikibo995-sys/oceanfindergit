@@ -1,18 +1,73 @@
 /* The part of the page every maker shares: live preview, the "Type this into KDP" table,
-   warnings and the Download button. A maker page gives build(options) and read() -> options. */
+   warnings, the Download button and the "Author and extra pages" box.
+   A maker page gives build(options) and read() -> options. */
 (function (root) {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
 
+  var EXTRAS = '<details class="extras"><summary>Author and extra pages</summary>' +
+    '<label>Author name <span class="hint">(title page and copyright page)</span><input id="x_author" type="text" maxlength="80"></label>' +
+    '<div class="row checks">' +
+    '<label><input id="x_copyright" type="checkbox" checked> Copyright page</label>' +
+    '<label><input id="x_howToOn" type="checkbox" checked> How-to page</label>' +
+    '<label id="x_contentsBox"><input id="x_contents" type="checkbox" checked> Contents page</label>' +
+    '<label><input id="x_thanks" type="checkbox" checked> Thank-you page</label></div>' +
+    '<label>Copyright year<input id="x_year" type="number" min="1901" max="2199"></label>' +
+    '<label>How-to text <span class="hint">(leave empty to use the ready text; one paragraph per line)</span><textarea id="x_howTo" rows="3"></textarea></label>' +
+    '<label>About the author <span class="hint">(optional, printed on the last page)</span><textarea id="x_about" rows="3"></textarea></label>' +
+    '<label>Your other books <span class="hint">(optional, one title per line, printed on the last page)</span><textarea id="x_alsoBy" rows="3"></textarea></label>' +
+    '</details>';
+
+  // Fills the box and reads the link (?author=...&year=2026&copyright=0&howto=0&contents=0&thanks=0
+  // &howTo=First paragraph|Second&about=One|Two&alsoBy=Title one;Title two)
+  function extrasBox(hasContents) {
+    if (!$('extras')) return;
+    $('extras').innerHTML = EXTRAS;
+    $('x_contentsBox').hidden = !hasContents;
+    $('x_year').value = new Date().getFullYear();
+    var q = new URLSearchParams(location.search), off = function (k) { return q.get(k) === '0' || q.get(k) === 'false'; };
+    if (q.get('author')) $('x_author').value = q.get('author');
+    if (parseInt(q.get('year'), 10)) $('x_year').value = parseInt(q.get('year'), 10);
+    $('x_copyright').checked = !off('copyright'); $('x_howToOn').checked = !off('howto');
+    $('x_contents').checked = !off('contents'); $('x_thanks').checked = !off('thanks');
+    if (q.get('howTo')) $('x_howTo').value = q.get('howTo').split('|').join('\n');
+    if (q.get('about')) $('x_about').value = q.get('about').split('|').join('\n');
+    if (q.get('alsoBy')) $('x_alsoBy').value = q.get('alsoBy').split(';').join('\n');
+    if (q.get('author') || q.get('about') || q.get('alsoBy')) $('extras').firstChild.open = true;
+  }
+  function extras() {
+    if (!$('x_author')) return {};
+    return {
+      author: $('x_author').value, year: $('x_year').value, copyrightPage: $('x_copyright').checked,
+      howTo: $('x_howToOn').checked ? $('x_howTo').value : false, contentsPage: $('x_contents').checked,
+      thanksPage: $('x_thanks').checked, about: $('x_about').value, alsoBy: $('x_alsoBy').value
+    };
+  }
+  // A tab name -> the page it shows (undefined when the book has no such page).
+  function pageOf(name, book) {
+    var ix = book.index || {};
+    if (name === 'left') return ix.first % 2 ? ix.first : ix.first + 1;
+    if (name === 'right') return ix.first % 2 ? ix.first + 1 : ix.first;
+    return ix[name];
+  }
+
   function mount(maker) {
+    extrasBox(!!maker.hasContents);
     var first = $('tabs').querySelector('.on');
-    var page = first ? first.dataset.page : '0'; // a page number, or a name the maker turns into one
+    var page = first ? first.dataset.page : 'title';
+    var options = function () { return Object.assign(maker.read(), extras()); };
 
     function draw() {
-      var book = maker.build(maker.read());
+      var book = maker.build(options());
+      // tabs for pages this book does not have are hidden
+      Array.prototype.forEach.call($('tabs').children, function (b) { b.hidden = pageOf(b.dataset.page, book) == null; });
+      if (pageOf(page, book) == null) {
+        page = 'title';
+        Array.prototype.forEach.call($('tabs').children, function (b) { b.classList.toggle('on', b.dataset.page === page); });
+      }
       var holder = $('canvas').parentNode;
       var width = Math.min(holder.clientWidth - 2, 520, (window.innerHeight - 170) * book.wPt / book.hPt);
-      var index = maker.page ? maker.page(page, book) : Number(page);
+      var index = pageOf(page, book);
       var cut = OceanRender.toCanvas($('canvas'), book, index, Math.max(240, width));
       var s = book.setup, n = function (v) { return v.toFixed(3); };
       $('setup').innerHTML =
@@ -43,7 +98,7 @@
       var btn = this;
       btn.disabled = true; $('status').textContent = 'Making your PDF...';
       try {
-        var b = maker.build(maker.read());
+        var b = maker.build(options());
         if ($('pages')) $('pages').value = b.setup.pages;
         draw();
         var res = await OceanRender.toPdf(b);

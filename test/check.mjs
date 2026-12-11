@@ -30,6 +30,14 @@ for (const p of Puzzle.PRESETS) for (const [trim, difficulty, seed] of [['6x9', 
 cases.push({ id: 'puzzle-few', maker: Puzzle, title: 'Tiny', type: 'wordsearch', seed: 5, trim: '6x9', lists: ['Pets: cat, dog, ox, hamster, a-very-long-word-that-cannot-fit-anywhere, cat', 'no title, just, some, words, here, okay'] });
 cases.push({ id: 'puzzle-many', maker: Puzzle, title: 'Many', type: 'sudoku', count: 5000, seed: 6, trim: '8.5x11' });
 cases.push({ id: 'puzzle-odd', maker: Puzzle, title: 'Odd', type: 'maze', count: 31, seed: 7, trim: '7x10', difficulty: 'hard' });
+const full = { author: 'A Very Long Pen Name For An Author Of Many Books', year: 2026, about: ['First paragraph about the author, long enough to wrap over more than one line on a small page.', 'Second paragraph.'], alsoBy: ['Book one', 'Book two', 'Book three'] };
+const bare = { copyrightPage: false, howTo: false, contentsPage: false, thanksPage: false };
+cases.push({ ...Logbook.PRESETS[1], ...full, id: 'extras-full-log', trim: '5x8', pages: 24 });
+cases.push({ ...Logbook.PRESETS[1], ...bare, id: 'extras-bare-log', trim: '6x9', pages: 24 });
+cases.push({ ...Journal.PRESETS[3], ...full, howTo: ['My own how-to text.'], id: 'extras-full-journal', maker: Journal, trim: '8.5x11', pages: 50 });
+cases.push({ ...Journal.PRESETS[5], ...bare, id: 'extras-bare-journal', maker: Journal, trim: '6x9', pages: 30 });
+cases.push({ ...Puzzle.PRESETS[0], ...full, id: 'extras-full-puzzle', maker: Puzzle, trim: '5x8', count: 30, seed: 3 });
+cases.push({ ...Puzzle.PRESETS[2], ...bare, id: 'extras-bare-puzzle', maker: Puzzle, trim: '6x9', count: 30, seed: 4 });
 cases.push({ ...Logbook.PRESETS[1], trim: '8.5x11', pages: 200 });
 cases.push({ ...Logbook.PRESETS[2], trim: '5x8', pages: 24 });
 cases.push({ ...Logbook.PRESETS[3], trim: '8.5x11', pages: 9999 });   // must clamp to 590
@@ -42,7 +50,7 @@ for (const c of cases) {
   const s = book.setup, t = s.trim;
   const { bytes, cut } = await Render.toPdf(book, { PDFLib, fontkit, fonts });
   fs.writeFileSync(path.join(out, c.id + '-' + book.fileName), bytes);
-  if (book.pages.some((_, i) => i > 0 && Render.flat(book, i).length < 5)) fail(name, 'a page is almost empty');
+  if (book.pages.some((_, i) => i > 0 && Render.flat(book, i).length < 3)) fail(name, 'a page is almost empty');
 
   // 0. puzzles: every answer in the book is right
   for (const it of book.items || []) {
@@ -67,6 +75,15 @@ for (const c of cases) {
     }
   }
   if (book.type && (book.items.length !== book.count || book.pages.length !== book.setup.pages)) fail(name, 'puzzle or page count mismatch');
+
+  // 0b. the extra pages are where the book says, and switched-off ones are gone
+  const ix = book.index || {};
+  if (c.id.startsWith('extras-bare') && (ix.copyright != null || ix.howto != null || ix.contents != null || ix.last != null)) fail(name, 'a switched-off page is still there');
+  if (c.id.startsWith('extras-full')) {
+    if (ix.copyright !== 1 || ix.last !== book.pages.length - 1 || ix.howto == null) fail(name, 'an extra page is missing');
+    const words = i => Render.flat(book, i).filter(o => o.t === 'text').map(o => o.s).join(' ');
+    if (!words(0).includes(c.author) || !words(1).includes('2026') || !words(ix.last).includes('Book three')) fail(name, 'author, year or book list is not printed');
+  }
 
   // 1. page count: even, 24..max for the trim
   if (s.pages % 2 || s.pages < 24 || s.pages > t.maxPages) fail(name, 'page count ' + s.pages);

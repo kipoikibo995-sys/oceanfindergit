@@ -58,6 +58,7 @@
       <label><input id="numbers" type="checkbox" checked> Page numbers</label>
       <label><input id="owner" type="checkbox" checked> "This book belongs to" lines</label>
     </div>
+    <div id="extras"></div>
     <button id="download" type="button" class="primary">Download interior PDF</button>
     <p id="status" class="status" role="status"></p>
 
@@ -70,9 +71,12 @@
 
   <section class="preview">
     <div class="tabs" id="tabs">
-      <button type="button" data-page="0">Title page</button>
-      <button type="button" data-page="1" class="on">Left page</button>
-      <button type="button" data-page="2">Right page</button>
+      <button type="button" data-page="title">Title page</button>
+      <button type="button" data-page="copyright">Copyright</button>
+      <button type="button" data-page="howto">How to use</button>
+      <button type="button" data-page="left" class="on">Left page</button>
+      <button type="button" data-page="right">Right page</button>
+      <button type="button" data-page="last">Last page</button>
     </div>
     <canvas id="canvas" aria-label="Page preview"></canvas>
     <ul id="warnings" class="warnings"></ul>
@@ -89,6 +93,7 @@
 <script src="../vendor/inter-font.js"></script>
 <script src="../shared/kdp.js"></script>
 <script src="../shared/layout.js"></script>
+<script src="../shared/extras.js"></script>
 <script src="../shared/render.js"></script>
 <script src="../shared/ui.js"></script>
 <script src="journal.js"></script>

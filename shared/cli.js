@@ -9,13 +9,19 @@ const fonts = require('../vendor/inter-font.js');
 const KDP = require('./kdp.js');
 const Render = require('./render.js');
 
-const COMMON = ['title', 'subtitle', 'preset', 'trim', 'pages', 'out'];
-const FLAGS = ['help', 'no-numbers', 'no-owner'];
+const COMMON = ['title', 'subtitle', 'preset', 'trim', 'pages', 'out', 'author', 'year', 'how-to', 'about', 'also-by'];
+const FLAGS = ['help', 'no-numbers', 'no-owner', 'no-copyright', 'no-how-to', 'no-contents', 'no-thanks'];
 const PAGES_HELP = '  --pages      24 to 828 (590 for 8.5x11), made even   (default 120)';
 const COMMON_HELP = `  --title      book title
   --subtitle   line under the title on the title page
   --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9)
   --no-numbers no page numbers        --no-owner   no "This book belongs to" lines
+  --author     author or pen name: printed on the title page and the copyright page
+  --year       copyright year   (default: this year)
+  --how-to     your own text for the how-to page, paragraphs separated by |   (default: a ready text)
+  --about      about the author, for the last page, paragraphs separated by |
+  --also-by    the author's other books, for the last page, separated by ;
+  --no-copyright  --no-how-to  --no-contents  --no-thanks   leave that page out
   --out        folder or .pdf file to write   (default: current folder)`;
 
 function parse(argv, flags) {
@@ -29,6 +35,19 @@ function parse(argv, flags) {
     o[k] = argv[++i];
   }
   return o;
+}
+// the extra-page choices, in the form the web page reads
+function extrasQuery(a) {
+  const q = {};
+  if (a.author) q.author = a.author;
+  if (a.year) q.year = String(parseInt(a.year, 10));
+  if (a['no-copyright']) q.copyright = '0';
+  if (a['no-how-to']) q.howto = '0'; else if (a['how-to']) q.howTo = a['how-to'];
+  if (a['no-contents']) q.contents = '0';
+  if (a['no-thanks']) q.thanks = '0';
+  if (a.about) q.about = a.about;
+  if (a['also-by']) q.alsoBy = a['also-by'];
+  return q;
 }
 const list = v => String(v == null ? '' : v).split(';').map(s => s.trim()).filter(Boolean);
 
@@ -61,6 +80,14 @@ async function run(spec) {
     if (a.pages && !(o.pages > 0)) throw new Error('--pages must be a number.');
     o.pageNumbers = !a['no-numbers'];
     o.ownerLines = !a['no-owner'];
+    if (a.author != null) o.author = a.author;
+    if (a.year != null) { o.year = parseInt(a.year, 10); if (!(o.year > 1900 && o.year < 2200)) throw new Error('--year must be a year, for example 2026.'); }
+    o.copyrightPage = !a['no-copyright'];
+    o.contentsPage = !a['no-contents'];
+    o.thanksPage = !a['no-thanks'];
+    o.howTo = a['no-how-to'] ? false : a['how-to'] != null ? a['how-to'].split('|') : undefined;
+    if (a.about != null) o.about = a.about.split('|');
+    if (a['also-by'] != null) o.alsoBy = a['also-by'].split(';');
     const warnings = spec.fill(a, o) || [];
 
     const book = spec.build(o);
@@ -76,12 +103,14 @@ async function run(spec) {
     res.cut.forEach(c => warnings.push('"' + c + '" does not fit and is cut. Shorten it or give it more room.'));
 
     // The same book opened in the web page, for the customer to look at and change.
-    const q = new URLSearchParams(Object.assign({ title: o.title, subtitle: o.subtitle || '' }, spec.query(o, book), { trim: s.trim.id }, spec.noPages ? {} : { pages: String(s.pages) }));
+    const q = new URLSearchParams(Object.assign({ title: o.title, subtitle: o.subtitle || '' }, spec.query(o, book), { trim: s.trim.id }, spec.noPages ? {} : { pages: String(s.pages) }, extrasQuery(a)));
     const n = v => Number(v.toFixed(3));
+    const has = book.index || {};
+    const extraPages = ['copyright', 'contents', 'howto', 'last'].filter(k => has[k] != null).map(k => ({ copyright: 'copyright page', contents: 'contents', howto: 'how-to page', last: 'thank-you / about the author' })[k]);
     console.log(JSON.stringify(Object.assign({
       ok: true, file, pages: s.pages, trim: s.trim.label, sizeKB: Math.round(res.bytes.length / 1024) }, spec.report ? spec.report(o, book) : {}, {
       kdp: { interior: 'Black & white interior, white paper', trimSize: s.trim.label, bleed: 'No Bleed', pageCount: s.pages, spineWidthIn: n(s.spine), fullCoverIn: n(s.coverW) + ' x ' + n(s.coverH) },
-      warnings: [...new Set(warnings)], link: spec.page + '?' + q.toString()
+      extraPages, warnings: [...new Set(warnings)], link: spec.page + '?' + q.toString()
     }), null, 2));
     process.exit(warnings.length ? 2 : 0);
   } catch (err) {
