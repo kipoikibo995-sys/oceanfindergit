@@ -11,10 +11,10 @@ const Render = require('./render.js');
 
 const COMMON = ['title', 'subtitle', 'preset', 'trim', 'pages', 'out'];
 const FLAGS = ['help', 'no-numbers', 'no-owner'];
+const PAGES_HELP = '  --pages      24 to 828 (590 for 8.5x11), made even   (default 120)';
 const COMMON_HELP = `  --title      book title
   --subtitle   line under the title on the title page
   --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9)
-  --pages      24 to 828 (590 for 8.5x11), made even   (default 120)
   --no-numbers no page numbers        --no-owner   no "This book belongs to" lines
   --out        folder or .pdf file to write   (default: current folder)`;
 
@@ -39,7 +39,7 @@ async function run(spec) {
   try {
     const flags = FLAGS.concat(spec.flags || []);
     const a = parse(process.argv.slice(2), flags);
-    if (a.help || !Object.keys(a).length) { console.log(spec.help + '\n' + COMMON_HELP); process.exit(0); }
+    if (a.help || !Object.keys(a).length) { console.log(spec.help + '\n' + (spec.noPages ? '' : PAGES_HELP + '\n') + COMMON_HELP); process.exit(0); }
     const known = COMMON.concat(flags, spec.options);
     const bad = Object.keys(a).filter(k => !known.includes(k));
     if (bad.length) throw new Error('Unknown option --' + bad[0] + '. Run with --help.');
@@ -51,6 +51,7 @@ async function run(spec) {
       o = JSON.parse(JSON.stringify(p));
       delete o.id; delete o.name;
     }
+    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles.');
     if (a.title != null) o.title = a.title;
     if (a.subtitle != null) o.subtitle = a.subtitle;
     if (!o.title) throw new Error('--title is missing.');
@@ -75,13 +76,13 @@ async function run(spec) {
     res.cut.forEach(c => warnings.push('"' + c + '" does not fit and is cut. Shorten it or give it more room.'));
 
     // The same book opened in the web page, for the customer to look at and change.
-    const q = new URLSearchParams(Object.assign({ title: o.title, subtitle: o.subtitle || '' }, spec.query(o, book), { trim: s.trim.id, pages: String(s.pages) }));
+    const q = new URLSearchParams(Object.assign({ title: o.title, subtitle: o.subtitle || '' }, spec.query(o, book), { trim: s.trim.id }, spec.noPages ? {} : { pages: String(s.pages) }));
     const n = v => Number(v.toFixed(3));
-    console.log(JSON.stringify({
-      ok: true, file, pages: s.pages, trim: s.trim.label, sizeKB: Math.round(res.bytes.length / 1024),
+    console.log(JSON.stringify(Object.assign({
+      ok: true, file, pages: s.pages, trim: s.trim.label, sizeKB: Math.round(res.bytes.length / 1024) }, spec.report ? spec.report(o, book) : {}, {
       kdp: { interior: 'Black & white interior, white paper', trimSize: s.trim.label, bleed: 'No Bleed', pageCount: s.pages, spineWidthIn: n(s.spine), fullCoverIn: n(s.coverW) + ' x ' + n(s.coverH) },
       warnings: [...new Set(warnings)], link: spec.page + '?' + q.toString()
-    }, null, 2));
+    }), null, 2));
     process.exit(warnings.length ? 2 : 0);
   } catch (err) {
     console.log(JSON.stringify({ ok: false, error: err.message }, null, 2));

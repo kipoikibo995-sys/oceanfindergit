@@ -3,7 +3,7 @@
 You make the book with one command, check the answer, then open the web page so the customer can look and change it.
 Do not fill in the web form by hand and do not click Download yourself: the save window is not visible to you.
 
-Two kinds are ready: log books (`make-logbook.js`, steps 1 to 4) and journals & planners (`make-journal.js`, last section).
+Three kinds are ready: log books (`make-logbook.js`, steps 1 to 4), journals & planners (`make-journal.js`) and puzzle books (`make-puzzle.js`), each with its own section at the end.
 A log book is a table of entries; a journal is pages to write on; a planner is pages to plan a day, week or month.
 
 ## 1. Decide the book (from the niche the customer researched)
@@ -54,4 +54,25 @@ node make-journal.js --title "Gratitude Journal for Nurses" --subtitle "Three mi
   `--no-date` to drop the date line. `--preset` (lined, dotted, grid, gratitude, reflection, daily, weekly,
   monthly) starts from a ready book.
 - Trim: `6x9` for journals, `8.5x11` for daily and weekly planners with a lot to write.
+- The answer, the exit codes and what to tell the customer are the same as for a log book.
+
+## Puzzle books
+```
+node make-puzzle.js --title "Sudoku for Seniors" --type sudoku --difficulty easy --count 100 --out "<customer's niche folder>"
+node make-puzzle.js --title "Fishing Word Search" --type wordsearch --lists-file "<folder>/lists.txt" --out "<customer's niche folder>"
+node make-puzzle.js --title "Mazes for Rainy Days" --type maze --difficulty medium --count 60 --out "<customer's niche folder>"
+```
+- One kind of puzzle per book, one puzzle per page, solutions at the back. The page count comes from the
+  number of puzzles: do not pass `--pages`.
+- **Sudoku and mazes**: you only choose `--difficulty` (easy, medium, hard) and `--count` (300 at most).
+  100 sudoku make a 120-page book; 60 mazes make a 78-page book.
+- **Word search**: this is where you do real work. Write a text file with one puzzle per line:
+  `Title: word, word, word`. Use 10 to 18 words per line, all on the theme of that line, all from the
+  customer's niche. 20 lists is the least for a 24-page book; 40 to 60 make a book worth buying.
+  Words of 3 to 20 letters, letters only (spaces and hyphens are removed in the grid). No brand names, no
+  character names, nothing rude. Check the spelling: a misspelled word is printed as it is.
+- Every run makes new puzzles. The answer gives `seed`: pass `--seed <that number>` to get exactly the same
+  book again (for example after fixing the title). The `link` already carries it.
+- `warnings` tells you about words that were left out, puzzles with too few words, and books that needed
+  note pages to reach 24 pages. Fix the lists and run again.
 - The answer, the exit codes and what to tell the customer are the same as for a log book.

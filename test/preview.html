@@ -11,12 +11,14 @@
 <script src="../shared/render.js"></script>
 <script src="../logbook/logbook.js"></script>
 <script src="../journal/journal.js"></script>
+<script src="../puzzle/generate.js"></script>
+<script src="../puzzle/puzzle.js"></script>
 <script>
 var q = new URLSearchParams(location.search);
-var maker = q.get('maker') === 'journal' ? OceanJournal : OceanLogbook;
+var maker = q.get('maker') === 'journal' ? OceanJournal : q.get('maker') === 'puzzle' ? OceanPuzzle : OceanLogbook;
 var p = maker.PRESETS.filter(function (x) { return x.id === q.get('preset'); })[0] || (q.get('style') ? {} : maker.PRESETS[1]);
 var o = Object.assign({}, p, { trim: q.get('trim') || '6x9', pages: Number(q.get('pages')) || 120 });
-['title', 'style', 'spacing', 'weekStart'].forEach(function (k) { if (q.get(k)) o[k] = q.get(k); });
+['title', 'style', 'spacing', 'weekStart', 'type', 'difficulty', 'count', 'seed'].forEach(function (k) { if (q.get(k)) o[k] = q.get(k); });
 if (q.get('prompts')) o.prompts = q.get('prompts').split(';');
 var book = maker.build(o), w = Number(q.get('w')) || 255;
 var styles = (q.get('styles') || '').split(',').filter(Boolean); // ?maker=journal&styles=lined,dotted,grid shows page 2 of each
@@ -24,7 +26,8 @@ OceanRender.loadPreviewFont().then(function () {
   [0, 1, 2].forEach(function (i) {
     var b = styles[i] ? maker.build(Object.assign({}, o, { style: styles[i] })) : book;
     if (styles.length && !styles[i]) return;
-    OceanRender.toCanvas(document.getElementById('c' + i), b, styles.length ? 1 : i, w);
+    var show = (q.get('show') || '').split(',').filter(Boolean); // ?show=2,3,110 picks the pages (1 = first)
+    OceanRender.toCanvas(document.getElementById('c' + i), b, show[i] ? show[i] - 1 : styles.length ? 1 : i, w);
   });
   document.title = 'drawn';
 });

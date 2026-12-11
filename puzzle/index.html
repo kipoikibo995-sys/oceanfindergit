@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puzzle Book Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Puzzle Book Maker</h1>
+  <p>Sudoku, word search or mazes: one puzzle per page, solutions at the back. Download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Kind of puzzle
+      <select id="type"></select>
+    </label>
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <label id="listsBox">Word lists <span class="hint">(one puzzle per line: <code>Title: word, word, word</code>. 10 to 18 words each reads best.)</span>
+      <textarea id="lists" rows="9" wrap="off"></textarea>
+    </label>
+    <div class="row">
+      <label>Level
+        <select id="difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </label>
+      <label id="countBox">Puzzles
+        <input id="count" type="number" min="1" max="300">
+      </label>
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Puzzle set number <span class="hint">(the same number gives the same puzzles)</span>
+        <input id="seed" type="number" min="1" max="2147483647">
+      </label>
+      <label>&nbsp;
+        <button id="reroll" type="button" class="second">New puzzles</button>
+      </label>
+    </div>
+    <div class="row checks">
+      <label><input id="numbers" type="checkbox" checked> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" line</label>
+    </div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">The page count comes from the number of puzzles. Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="title">Title page</button>
+      <button type="button" data-page="howto">How to play</button>
+      <button type="button" data-page="first" class="on">First puzzle</button>
+      <button type="button" data-page="solutions">Solutions</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title and words you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="generate.js"></script>
+<script src="puzzle.js"></script>
+<script>
+(function () {
+  var $ = OceanUI.$;
+  var ui = OceanUI.mount({
+    build: OceanPuzzle.build,
+    read: function () {
+      return {
+        title: $('title').value, subtitle: $('subtitle').value, type: $('type').value, difficulty: $('difficulty').value,
+        count: $('count').value, lists: $('lists').value.split('\n'), seed: $('seed').value, trim: $('trim').value,
+        pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+      };
+    },
+    page: function (tab, book) { return tab === 'title' ? 0 : tab === 'howto' ? 1 : tab === 'solutions' ? book.firstSolution : 2; }
+  });
+
+  OceanPuzzle.TYPES.forEach(function (t) { $('type').add(new Option(t.name, t.id)); });
+  var newSeed = function () { return Math.floor(Math.random() * 2147483646) + 1; };
+  function show() {
+    var words = $('type').value === 'wordsearch';
+    $('listsBox').hidden = !words; $('countBox').hidden = words;
+  }
+  // Each kind starts from its own title, count and sample lists; the customer changes them.
+  function useType(id) {
+    var p = OceanPuzzle.PRESETS.filter(function (x) { return x.type === id; })[0] || OceanPuzzle.PRESETS[0];
+    $('type').value = p.type; $('title').value = p.title; $('subtitle').value = p.subtitle;
+    $('difficulty').value = p.difficulty; $('count').value = p.count || 60;
+    if (p.lists) $('lists').value = p.lists.join('\n');
+    show();
+  }
+  $('type').addEventListener('change', function () { useType(this.value); ui.draw(); });
+  $('reroll').addEventListener('click', function () { $('seed').value = newSeed(); ui.draw(); });
+
+  // Defaults, then anything passed in the link
+  // (?type=wordsearch&title=...&difficulty=hard&count=100&seed=42&lists=Animals: lion, tiger;Fruits: apple, pear&trim=6x9)
+  var q = new URLSearchParams(location.search);
+  var preset = OceanPuzzle.PRESETS.filter(function (x) { return x.id === q.get('preset') || x.type === q.get('type'); })[0];
+  useType(preset ? preset.type : 'sudoku');
+  $('lists').value = OceanPuzzle.PRESETS[1].lists.join('\n');
+  ['title', 'subtitle'].forEach(function (k) { if (q.get(k)) $(k).value = q.get(k); });
+  if (OceanPuzzle.LEVELS.indexOf(q.get('difficulty')) >= 0) $('difficulty').value = q.get('difficulty');
+  if (parseInt(q.get('count'), 10)) $('count').value = parseInt(q.get('count'), 10);
+  if (q.get('lists')) $('lists').value = q.get('lists').split(';').map(function (s) { return s.trim(); }).join('\n');
+  if (q.get('trim')) $('trim').value = OceanKDP.trim(q.get('trim')).id;
+  $('seed').value = parseInt(q.get('seed'), 10) > 0 ? parseInt(q.get('seed'), 10) : newSeed();
+  ui.start();
+})();
+</script>
+</body>
+</html>

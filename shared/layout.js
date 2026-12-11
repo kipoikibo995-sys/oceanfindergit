@@ -90,9 +90,20 @@
     var book = { wPt: f.W, hPt: f.H, pages: [titlePage(f, o)], templates: { R: body(f.area(2), 2), L: body(f.area(1), 1) } };
     for (var i = 1; i < f.pages; i++) {
       var page = [{ t: 'tpl', key: i % 2 === 0 ? 'R' : 'L' }];
-      if (f.numbers) page.push({ t: 'text', x: f.area(i).cx, y: f.bottom - 1, s: String(i + 1), size: 8, align: 'center', gray: 0.3 });
+      numberPage(f, page, i);
       book.pages.push(page);
     }
+    return finish(f, book, o);
+  }
+
+  // The page number at the bottom of page index + 1.
+  function numberPage(f, steps, index) {
+    if (f.numbers) steps.push({ t: 'text', x: f.area(index).cx, y: f.bottom - 1, s: String(index + 1), size: 8, align: 'center', gray: 0.3 });
+    return steps;
+  }
+
+  // What every finished book carries: KDP values, margins, warnings, file name.
+  function finish(f, book, o) {
     book.setup = KDP.setup(f.t.id, f.pages, o.paper || 'white');
     book.margins = f.m;
     book.warnings = [];
@@ -100,7 +111,7 @@
     return book;
   }
 
-  var api = { wrap: wrap, slug: slug, frame: frame, fieldRow: fieldRow, titlePage: titlePage, assemble: assemble };
+  var api = { wrap: wrap, slug: slug, frame: frame, fieldRow: fieldRow, titlePage: titlePage, assemble: assemble, numberPage: numberPage, finish: finish };
   root.OceanLayout = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
