@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- Developer check: the first three pages of a log book side by side. Add ?preset=fishing&trim=8.5x11 -->
+<html lang="en"><head><meta charset="utf-8"><title>Preview check</title>
+<style>body{margin:8px;background:#ccd;display:flex;gap:8px;align-items:flex-start}canvas{background:#fff}</style></head>
+<body>
+<canvas id="c0"></canvas><canvas id="c1"></canvas><canvas id="c2"></canvas>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../logbook/logbook.js"></script>
+<script>
+var q = new URLSearchParams(location.search);
+var p = OceanLogbook.PRESETS.filter(function (x) { return x.id === (q.get('preset') || 'fishing'); })[0];
+var o = Object.assign({}, p, { trim: q.get('trim') || '6x9', pages: Number(q.get('pages')) || 120 });
+if (q.get('title')) o.title = q.get('title');
+var book = OceanLogbook.build(o), w = Number(q.get('w')) || 255;
+OceanRender.loadPreviewFont().then(function () {
+  [0, 1, 2].forEach(function (i) { OceanRender.toCanvas(document.getElementById('c' + i), book, i, w); });
+  document.title = 'drawn';
+});
+</script>
+</body></html>

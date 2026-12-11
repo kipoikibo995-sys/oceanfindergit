@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log Book Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Log Book Maker</h1>
+  <p>Fill in the left side, check the preview, download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Start from
+      <select id="preset"></select>
+    </label>
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <label>Line at the top of each page <span class="hint">(one per line, e.g. Date)</span>
+      <textarea id="fields" rows="3"></textarea>
+    </label>
+    <label>Table columns <span class="hint">(one per line; add <code>| 3</code> to make a column 3 times wider)</span>
+      <textarea id="columns" rows="7"></textarea>
+    </label>
+    <div class="row">
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+      <label>Pages
+        <input id="pages" type="number" min="24" max="828" step="2">
+      </label>
+      <label>Rows per page
+        <input id="rows" type="number" min="5" max="40">
+      </label>
+    </div>
+    <div class="row checks">
+      <label><input id="numbers" type="checkbox" checked> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" lines</label>
+    </div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="0" class="on">Title page</button>
+      <button type="button" data-page="1">Left page</button>
+      <button type="button" data-page="2">Right page</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title and words you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/render.js"></script>
+<script src="logbook.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var page = 0, book = null;
+
+  OceanLogbook.PRESETS.forEach(function (p) { $('preset').add(new Option(p.name, p.id)); });
+  OceanKDP.TRIMS.forEach(function (t) { $('trim').add(new Option(t.label, t.id)); });
+
+  function usePreset(id) {
+    var p = OceanLogbook.PRESETS.filter(function (x) { return x.id === id; })[0] || OceanLogbook.PRESETS[0];
+    $('title').value = p.title; $('subtitle').value = p.subtitle;
+    $('fields').value = p.fields.join('\n'); $('columns').value = p.columns.join('\n');
+  }
+  var lines = function (id) { return $(id).value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); };
+
+  function options() {
+    return {
+      title: $('title').value, subtitle: $('subtitle').value, fields: lines('fields'), columns: lines('columns'),
+      trim: $('trim').value, pages: $('pages').value, rows: $('rows').value,
+      pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+    };
+  }
+
+  function draw() {
+    book = OceanLogbook.build(options());
+    var holder = $('canvas').parentNode;
+    var width = Math.min(holder.clientWidth - 2, 520, (window.innerHeight - 170) * book.wPt / book.hPt);
+    var cut = OceanRender.toCanvas($('canvas'), book, page, Math.max(240, width));
+    var s = book.setup, n = function (v) { return v.toFixed(3); };
+    $('setup').innerHTML =
+      '<tr><th>Ink and paper</th><td>Black &amp; white interior, white paper</td></tr>' +
+      '<tr><th>Trim size</th><td>' + s.trim.label + '</td></tr>' +
+      '<tr><th>Bleed</th><td>No Bleed</td></tr>' +
+      '<tr><th>Page count</th><td>' + s.pages + '</td></tr>' +
+      '<tr><th>Spine width (for your cover)</th><td>' + n(s.spine) + ' in</td></tr>' +
+      '<tr><th>Full cover size with bleed</th><td>' + n(s.coverW) + ' x ' + n(s.coverH) + ' in</td></tr>';
+    var notes = book.warnings.slice();
+    if (String(s.pages) !== String($('pages').value)) notes.push('Page count set to ' + s.pages + ' (KDP needs 24 to ' + s.trim.maxPages + ' pages for this size, and an even number).');
+    cut.forEach(function (c) { notes.push('"' + c + '" does not fit and is cut. Shorten it or make its column wider.'); });
+    $('warnings').innerHTML = '';
+    notes.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; $('warnings').appendChild(li); });
+  }
+
+  $('preset').addEventListener('change', function () { usePreset(this.value); draw(); });
+  $('trim').addEventListener('change', function () { $('rows').value = OceanKDP.trim(this.value).h >= 10 ? 24 : 18; draw(); });
+  $('form').addEventListener('input', draw);
+  window.addEventListener('resize', draw);
+  $('tabs').addEventListener('click', function (e) {
+    if (!e.target.dataset.page) return;
+    page = Number(e.target.dataset.page);
+    Array.prototype.forEach.call(this.children, function (b) { b.classList.toggle('on', b === e.target); });
+    draw();
+  });
+
+  $('download').addEventListener('click', async function () {
+    var btn = this;
+    btn.disabled = true; $('status').textContent = 'Making your PDF...';
+    try {
+      var b = OceanLogbook.build(options());
+      $('pages').value = b.setup.pages;
+      draw();
+      var res = await OceanRender.toPdf(b);
+      var url = URL.createObjectURL(new Blob([res.bytes], { type: 'application/pdf' }));
+      var a = document.createElement('a'); a.href = url; a.download = b.fileName;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+      $('status').textContent = 'Saved ' + b.fileName + ' (' + b.setup.pages + ' pages). Upload it as the manuscript in KDP.';
+      window.__lastPdf = { name: b.fileName, size: res.bytes.length, pages: b.setup.pages };
+    } catch (err) {
+      $('status').textContent = 'The PDF could not be made: ' + err.message;
+    }
+    btn.disabled = false;
+  });
+
+  // Start: defaults, then anything passed in the link
+  // (?title=...&subtitle=...&fields=Date;Location&columns=Time;Notes|3&trim=6x9&pages=120&rows=18)
+  usePreset('blank');
+  $('trim').value = '6x9'; $('pages').value = 120; $('rows').value = 18;
+  var q = new URLSearchParams(location.search);
+  if (q.get('preset')) { $('preset').value = q.get('preset'); usePreset(q.get('preset')); }
+  ['title', 'subtitle'].forEach(function (k) { if (q.get(k)) $(k).value = q.get(k); });
+  ['fields', 'columns'].forEach(function (k) { if (q.get(k)) $(k).value = q.get(k).split(';').join('\n'); });
+  if (q.get('trim')) { $('trim').value = OceanKDP.trim(q.get('trim')).id; $('rows').value = OceanKDP.trim($('trim').value).h >= 10 ? 24 : 18; }
+  ['pages', 'rows'].forEach(function (k) { if (parseInt(q.get(k), 10)) $(k).value = parseInt(q.get(k), 10); });
+
+  draw();
+  OceanRender.loadPreviewFont().then(draw, draw);
+})();
+</script>
+</body>
+</html>
