@@ -289,7 +289,7 @@
     return book;
   }
 
-  var api = { build: build, PRESETS: PRESETS, TYPES: TYPES, LEVELS: LEVELS, parseLists: parseLists };
+  var api = { build: build, PRESETS: PRESETS, TYPES: TYPES, LEVELS: LEVELS, parseLists: parseLists, mazeDraw: mazeDraw, wsGrid: wsGrid, SAMPLE_LISTS: SAMPLE_LISTS }; // the drawing helpers are reused by the activity book maker
   root.OceanPuzzle = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

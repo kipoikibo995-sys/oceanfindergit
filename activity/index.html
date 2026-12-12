@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kids Activity Book Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Kids Activity Book Maker</h1>
+  <p>A mix of mazes, dot to dots, pictures to color, counting, word searches, patterns and more, with the answers at the back. Download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <label>Activities in this book <span class="hint">(they take turns, page after page)</span></label>
+    <div class="row checks" id="kinds"></div>
+    <label id="listsBox">Word lists for the word searches <span class="hint">(one puzzle per line: <code>Title: word, word, word</code>)</span>
+      <textarea id="lists" rows="7" wrap="off"></textarea>
+    </label>
+    <div class="row">
+      <label>Level
+        <select id="level">
+          <option value="easy">Easy: bigger and fewer</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard: smaller and more</option>
+        </select>
+      </label>
+      <label>Activity pages
+        <input id="count" type="number" min="1" max="200">
+      </label>
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Book set number <span class="hint">(the same number gives the same pages)</span>
+        <input id="seed" type="number" min="1" max="2147483647">
+      </label>
+      <label>&nbsp;
+        <button id="reroll" type="button" class="second">New pages</button>
+      </label>
+    </div>
+    <div class="row checks">
+      <label><input id="answers" type="checkbox" checked> Answers at the back</label>
+      <label><input id="numbers" type="checkbox" checked> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" line</label>
+    </div>
+    <div id="extras"></div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">The page count comes from the activity pages. Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="title">Title page</button>
+      <button type="button" data-page="copyright">Copyright</button>
+      <button type="button" data-page="contents">Contents</button>
+      <button type="button" data-page="howto">Note for grown-ups</button>
+      <button type="button" data-page="first" class="on">Page 1</button>
+      <button type="button" data-page="second">Page 2</button>
+      <button type="button" data-page="third">Page 3</button>
+      <button type="button" data-page="answers">Answers</button>
+      <button type="button" data-page="last">Last page</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title and words you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
+<script src="../shared/extras.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="../puzzle/generate.js"></script>
+<script src="../puzzle/puzzle.js"></script>
+<script src="../coloring/generate.js"></script>
+<script src="activity.js"></script>
+<script>
+(function () {
+  var $ = OceanUI.$, A = OceanActivity;
+  A.KINDS.forEach(function (k) {
+    var lab = document.createElement('label'), box = document.createElement('input');
+    box.type = 'checkbox'; box.id = 'k_' + k.id; box.checked = true;
+    lab.appendChild(box); lab.appendChild(document.createTextNode(' ' + k.name));
+    $('kinds').appendChild(lab);
+  });
+  var chosen = function () { return A.KINDS.filter(function (k) { return $('k_' + k.id).checked; }).map(function (k) { return k.id; }); };
+  var ui = OceanUI.mount({
+    build: A.build,
+    read: function () {
+      $('listsBox').hidden = !$('k_wordsearch').checked;
+      return {
+        title: $('title').value, subtitle: $('subtitle').value, activities: chosen(), lists: $('lists').value.split('\n'),
+        level: $('level').value, count: $('count').value, seed: $('seed').value, answers: $('answers').checked,
+        trim: $('trim').value, pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+      };
+    },
+    hasContents: true
+  });
+  var newSeed = function () { return Math.floor(Math.random() * 2147483646) + 1; };
+  $('reroll').addEventListener('click', function () { $('seed').value = newSeed(); ui.draw(); });
+
+  // Defaults, then anything passed in the link
+  // (?title=...&activities=maze,dots,color&level=easy&count=60&seed=42&answers=0&lists=Animals: lion, tiger, zebra;Fruits: apple, pear, plum&trim=8.5x11)
+  var q = new URLSearchParams(location.search), p = A.PRESETS[0];
+  $('title').value = q.get('title') || p.title; $('subtitle').value = q.has('subtitle') ? q.get('subtitle') : p.subtitle;
+  $('lists').value = q.get('lists') ? q.get('lists').split(';').map(function (s) { return s.trim(); }).join('\n') : p.lists.join('\n');
+  if (q.get('activities')) { var want = A.parseKinds(q.get('activities')).map(function (k) { return k.id; }); A.KINDS.forEach(function (k) { $('k_' + k.id).checked = want.indexOf(k.id) >= 0; }); }
+  $('level').value = A.LEVELS.indexOf(q.get('level')) >= 0 ? q.get('level') : p.level;
+  $('count').value = parseInt(q.get('count'), 10) || p.count;
+  if (q.get('answers') === '0') $('answers').checked = false;
+  $('trim').value = q.get('trim') ? OceanKDP.trim(q.get('trim')).id : '8.5x11';
+  $('seed').value = parseInt(q.get('seed'), 10) > 0 ? parseInt(q.get('seed'), 10) : newSeed();
+  ui.start();
+})();
+</script>
+</body>
+</html>

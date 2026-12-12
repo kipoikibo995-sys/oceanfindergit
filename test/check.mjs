@@ -1,4 +1,4 @@
-// Builds log books, journals, puzzle books, coloring books and kids workbooks and checks each PDF against the KDP rules in shared/kdp.js.
+// Builds log books, journals, puzzle books, coloring books, kids workbooks and kids activity books and checks each PDF against the KDP rules in shared/kdp.js.
 // Run: node test/check.mjs      (sample PDFs land in test/out/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -19,6 +19,7 @@ const Gen = require('../puzzle/generate.js');
 const Coloring = require('../coloring/coloring.js');
 const Workbook = require('../workbook/workbook.js');
 const Glyphs = require('../workbook/glyphs.js');
+const Activity = require('../activity/activity.js');
 const zlib = require('node:zlib');
 
 // A small PNG made here, so the "own pictures" path is tested without shipping picture files.
@@ -55,6 +56,11 @@ cases.push({ id: 'workbook-many', maker: Workbook, title: 'Many', type: 'add', l
 cases.push({ id: 'workbook-few-words', maker: Workbook, title: 'Few words', type: 'words', size: 'large', each: 1, trim: '5x8', words: 'cat, na\u00EFve, supercalifragilisticexpialidocious, dog, cat' });
 cases.push({ id: 'workbook-small-letters', maker: Workbook, title: 'Small letters', type: 'letters', letterCase: 'lower', each: 4, size: 'small', trim: '5.5x8.5', pageNumbers: false });
 cases.push({ id: 'workbook-to-ten', maker: Workbook, title: 'To ten', type: 'numbers', upto: 10, each: 1, size: 'medium', trim: '7x10' });
+[['8.5x11', 'easy'], ['6x9', 'medium'], ['5x8', 'hard']].forEach(([trim, level], i) => cases.push({ ...Activity.PRESETS[0], id: 'activity-mix-' + level, maker: Activity, trim, level, seed: 51 + i, count: 48 }));
+cases.push({ id: 'activity-some', maker: Activity, title: 'Some', activities: 'maze, dots, color', count: 30, seed: 54, trim: '7x10', answers: false, pageNumbers: false });
+cases.push({ id: 'activity-many', maker: Activity, title: 'Many', count: 5000, seed: 55, trim: '8.5x11', level: 'medium', lists: Activity.PRESETS[0].lists });
+cases.push({ id: 'activity-no-lists', maker: Activity, title: 'No lists', activities: ['wordsearch'], count: 20, seed: 56, trim: '8x10' });
+cases.push({ id: 'activity-few', maker: Activity, title: 'Few', activities: 'sudoku pattern count lines', count: 3, seed: 57, trim: '5.5x8.5', level: 'hard' });
 const full = { author: 'A Very Long Pen Name For An Author Of Many Books', year: 2026, about: ['First paragraph about the author, long enough to wrap over more than one line on a small page.', 'Second paragraph.'], alsoBy: ['Book one', 'Book two', 'Book three'] };
 const bare = { copyrightPage: false, howTo: false, contentsPage: false, thanksPage: false };
 cases.push({ ...Logbook.PRESETS[1], ...full, id: 'extras-full-log', trim: '5x8', pages: 24 });
@@ -67,6 +73,8 @@ cases.push({ ...Coloring.PRESETS[0], ...full, id: 'extras-full-coloring', maker:
 cases.push({ ...Coloring.PRESETS[1], ...bare, id: 'extras-bare-coloring', maker: Coloring, trim: '8.5x11', count: 12, seed: 27 });
 cases.push({ ...Workbook.PRESETS[0], ...full, id: 'extras-full-workbook', maker: Workbook, trim: '6x9' });
 cases.push({ ...Workbook.PRESETS[5], ...bare, id: 'extras-bare-workbook', maker: Workbook, trim: '8.5x11', count: 30, seed: 42, answers: false });
+cases.push({ ...Activity.PRESETS[0], ...full, id: 'extras-full-activity', maker: Activity, trim: '6x9', count: 20, seed: 58 });
+cases.push({ ...Activity.PRESETS[0], ...bare, id: 'extras-bare-activity', maker: Activity, trim: '8.5x11', count: 30, seed: 59 });
 cases.push({ ...Logbook.PRESETS[1], trim: '8.5x11', pages: 200 });
 cases.push({ ...Logbook.PRESETS[2], trim: '5x8', pages: 24 });
 cases.push({ ...Logbook.PRESETS[3], trim: '8.5x11', pages: 9999 });   // must clamp to 590
@@ -113,6 +121,45 @@ for (const c of cases) {
       if (!book.answers && book.index.answers != null) fail(name, 'answers switched off but still there');
       if (c.id === 'workbook-many' && (book.count >= 5000 || !book.warnings.length)) fail(name, 'too many practice pages were not cut');
     }
+  }
+
+  // 0d. activity books: every answer is right, the kinds take turns, the answers are printed
+  if (book.kind === 'activity') {
+    if (book.pages.length !== s.pages || book.acts.length !== book.count) fail(name, 'page or activity count mismatch');
+    if (book.activities.length > 2 && book.acts.some((it, i) => i && it.kind === book.acts[i - 1].kind)) fail(name, 'the same activity twice in a row');
+    for (const it of book.acts) {
+      const page = book.pages[it.page - 1], A = it.answer;
+      if (it.kind === 'maze') {
+        const n = A.cols * A.rows; let ok = A.path[0] === 0 && A.path[A.path.length - 1] === n - 1;
+        for (let i = 1; i < A.path.length; i++) {
+          const a = A.path[i - 1], b = A.path[i];
+          if (!(b === a + 1 ? !A.right[a] : b === a - 1 ? !A.right[b] : b === a + A.cols ? !A.down[a] : b === a - A.cols ? !A.down[b] : false)) ok = false;
+        }
+        if (!ok) fail(name, it.label + ': the solution walks through a wall');
+      } else if (it.kind === 'wordsearch') {
+        for (const p of A.placed) { let w = ''; for (let i = 0; i < p.len; i++) w += A.grid[(p.r + p.dr * i) * A.size + p.c + p.dc * i]; if (w !== p.letters) fail(name, it.label + ': a word is not where the solution says'); }
+        if (A.placed.length < 3) fail(name, it.label + ': fewer than 3 words');
+      } else if (it.kind === 'sudoku') {
+        for (const sd of A) {
+          if (Activity.solve4(sd.puzzle.slice(), 2) !== 1) fail(name, it.label + ': not exactly one solution');
+          if (sd.puzzle.some((v, i) => v && v !== sd.solution[i]) || sd.solution.some(v => v < 1 || v > 4)) fail(name, it.label + ': the printed solution is wrong');
+          for (let i = 0; i < 4; i++) if (new Set(sd.solution.slice(i * 4, i * 4 + 4)).size !== 4 || new Set([0, 1, 2, 3].map(k => sd.solution[k * 4 + i])).size !== 4) fail(name, it.label + ': a row or column repeats a number');
+        }
+      } else if (it.kind === 'count') {
+        const rows = page.filter(o => o.t === 'path').map(o => (o.d.match(/Z/g) || []).length);
+        if (rows.length !== A.length || rows.some((k, i) => A[i] !== (i + 1) + ') ' + k)) fail(name, it.label + ': a count is wrong');
+      } else if (it.kind === 'dots') {
+        if (page.filter(o => o.t === 'dot').length !== A.pts.length || A.pts.length < 5) fail(name, it.label + ': dots and numbers do not match');
+      } else if (it.kind === 'pattern') {
+        if (!A.length || A.some(l => !/^\d+\) \w+, \w+$/.test(l))) fail(name, it.label + ': no answer');
+      } else if (A) fail(name, it.label + ': an answer that should not be there');
+    }
+    const printed = book.index.answers == null ? '' : book.pages.slice(book.index.answers).flatMap(p => p.filter(o => o.t === 'text').map(o => o.s)).join('|');
+    for (const it of book.acts) if (book.answers && it.answer && !printed.includes(it.label)) fail(name, it.label + ': its answer is not printed');
+    if (!book.answers && book.index.answers != null) fail(name, 'answers switched off but still there');
+    if (c.id === 'activity-no-lists' && (book.activities.includes('wordsearch') || !book.warnings.length)) fail(name, 'word search without lists was not left out');
+    if (c.id === 'activity-many' && (book.count !== Activity.MAX_PAGES || !book.warnings.length)) fail(name, 'too many pages were not cut');
+    if (c.id === 'activity-few' && !book.warnings.some(w => w.includes('short'))) fail(name, 'a short book gave no warning');
   }
 
   // 0. puzzles: every answer in the book is right

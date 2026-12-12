@@ -135,3 +135,24 @@ node make-workbook.js --title "Addition to 20" --type add --level medium --count
 - There are no stroke-order arrows and no pictures in these pages. If the customer wants "A is for apple"
   pictures, say plainly that this tool does not draw them.
 - Read the warnings: "The book is short" means free practice pages were added to reach 24 pages; add words or pages.
+
+## Kids activity books
+```
+node make-activity.js --title "Ocean Activity Book for Kids" --count 60 --level easy --lists-file "<lists.txt>" --author "Pen Name" --out "<folder>"
+node make-activity.js --title "Mazes and Dot to Dots" --activities "maze, dots, color" --count 50 --author "Pen Name" --out "<folder>"
+```
+- `--activities`: maze, dots, color, count, wordsearch, pattern, lines, sudoku. Leave it out for all eight. The kinds
+  take turns, page after page. `--count` is the number of activity pages; 50 to 80 is usual.
+- `--level easy` for the youngest (big, few), `medium`, `hard` (smaller, more). Do not write an age on the book
+  unless the customer asks for it.
+- The theme of the book comes from the word searches. Write a lists file for the niche, one puzzle per line,
+  `Title: word, word, word`, 6 to 10 short words each, as many lines as word search pages (about one page in
+  eight). Without your own lists the 20 ready lists are used. When the lists run out, the other kinds fill in.
+- Everything else is the same in every book: the mazes, shapes, patterns and the 12 dot-to-dot outlines are not
+  themed. Do not promise "ocean mazes" or "dinosaur dot to dots": say plainly that only the word searches and
+  the title carry the theme. For pictures of a subject the customer needs their own art and the coloring maker.
+- The dot-to-dot outlines come back after 12 dot-to-dot pages. With all eight kinds that is about 96 pages, so
+  a 60-page book has no repeat; a book of only dot to dots repeats after 12.
+- Answers go at the back unless `--no-answers`. The answer gives `seed`: the same seed with the same options
+  makes the same book.
+- Pages are printed on both sides. The note for grown-ups says pencils and crayons; do not promise markers.

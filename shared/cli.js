@@ -70,7 +70,7 @@ async function run(spec) {
       o = JSON.parse(JSON.stringify(p));
       delete o.id; delete o.name;
     }
-    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles, pictures or practice pages.');
+    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles, pictures, practice pages or activity pages.');
     if (a.title != null) o.title = a.title;
     if (a.subtitle != null) o.subtitle = a.subtitle;
     if (!o.title) throw new Error('--title is missing.');

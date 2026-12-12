@@ -1,6 +1,6 @@
 # Book Makers (OceanFinder upsell)
 
-Small web tools that make print-ready KDP paperback interiors. One kind of book at a time.
+Small web tools that make print-ready KDP paperback interiors. Six kinds of book, each with its own page and command.
 
 | Kind | State |
 |---|---|
@@ -9,7 +9,7 @@ Small web tools that make print-ready KDP paperback interiors. One kind of book 
 | Puzzle books | ready (`puzzle/`, `make-puzzle.js`): sudoku, word search from your own word lists, mazes; solutions at the back |
 | Coloring books | ready (`coloring/`, `make-coloring.js`): mandalas and geometric patterns drawn by the tool, or the customer's own PNG/JPG line art; one picture per sheet |
 | Kids workbooks | ready (`workbook/`, `make-workbook.js`): letter, number and word tracing on handwriting lines; addition, subtraction, multiplication and division practice with answers at the back |
-| Kids activity | not built yet |
+| Kids activity books | ready (`activity/`, `make-activity.js`): mazes, dot to dots, pictures to color, counting, word searches, patterns, lines to trace, small sudoku; answers at the back |
 
 ## What the customer gets
 A PDF interior that follows KDP's paperback rules: exact trim size (no bleed), mirrored margins with the
@@ -18,7 +18,7 @@ embedded fonts, lines of 0.75 pt or more, text of 7 pt or more. The page also sh
 (trim size, bleed, page count) and the spine width and full cover size for the cover.
 
 Every book also gets the pages around it, each one optional: the author's name on the title page, a copyright
-page, a how-to page (a ready text or the customer's own), a contents page (puzzle books and workbooks), and a last page with
+page, a how-to page (a ready text or the customer's own), a contents page (puzzle books, workbooks and activity books), and a last page with
 a thank-you note, about the author and the author's other books.
 
 It does not make the cover or the listing.
@@ -37,6 +37,7 @@ node make-coloring.js --title "Calm Mandalas" --source mandala --level medium --
 node make-coloring.js --title "Ocean Animals Coloring Book" --source own --images "<folder of PNG or JPG files>" --out "<folder>"
 node make-workbook.js --title "Alphabet Tracing Workbook" --type letters --out "<folder>"
 node make-workbook.js --title "Addition to 20" --type add --level medium --count 60 --out "<folder>"
+node make-activity.js --title "Ocean Activity Book for Kids" --count 60 --level easy --lists-file "<lists.txt>" --out "<folder>"
 ```
 Each writes the PDF and prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
 Needs Node.js only, nothing to install. How to choose fields and columns: `TEAM-GUIDE.md`.
@@ -60,6 +61,9 @@ coloring/index.html?source=mandala&title=...&level=detailed&count=40&seed=42&tri
 workbook/index.html?type=add&title=...&level=medium&count=60&seed=42&answers=0&trim=8.5x11
 workbook/index.html?type=letters&size=large&each=2&case=both      ?type=numbers&upto=20      ?type=words&words=cat, dog, sun
 ```
+```
+activity/index.html?title=...&activities=maze,dots,color&level=easy&count=60&seed=42&answers=0&lists=Animals: lion, tiger, zebra;Fruits: apple, pear, plum
+```
 The `link` each command prints is already in this form. A link cannot carry the customer's own pictures: they add the files on the page.
 
 ## Coloring books: what the tool draws and what it does not
@@ -74,11 +78,18 @@ and dashed to trace, on three handwriting lines. English letters, numbers and `-
 stroke-order arrows and no pictures (no "A is for apple" drawings). Math pages are made fresh each run from a
 seed; every answer at the back is worked out by the tool and checked by `test/check.mjs`.
 
+## Kids activity books: what is in them and what is not
+Eight kinds of page that take turns: mazes, dot to dots, pictures to color, count the shapes, word searches,
+what comes next, lines to trace, small sudoku (1 to 4). All of it is drawn by the tool from a seed. The dot to
+dots are 12 simple outlines (star, heart, house, boat, fish, tree, rocket, crown, sun, cat, mushroom, arrow)
+and come back after 12 pages. The pictures to color are simple mandalas and patterns. There are no characters,
+animals or scenes, and the only way to give the book a theme is the word lists and the title.
+
 ## Check
 ```
 node test/check.mjs
 ```
-Takes about four minutes. Builds 82 log books, journals, puzzle books, coloring books and kids workbooks into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall), that coloring pictures sit on right-hand pages with an empty back, and that every math answer in a workbook is right.
+Takes about five minutes. Builds 91 log books, journals, puzzle books, coloring books, kids workbooks and kids activity books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall), that coloring pictures sit on right-hand pages with an empty back, that every math answer in a workbook is right, and that every activity answer is right.
 `test/preview.html` shows the first three pages side by side.
 
 ## Files
