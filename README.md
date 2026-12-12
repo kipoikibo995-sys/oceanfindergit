@@ -8,7 +8,8 @@ Small web tools that make print-ready KDP paperback interiors. One kind of book 
 | Journals & planners | ready (`journal/`, `make-journal.js`): lined, dot grid, graph, guided journal with prompts, daily, weekly, monthly |
 | Puzzle books | ready (`puzzle/`, `make-puzzle.js`): sudoku, word search from your own word lists, mazes; solutions at the back |
 | Coloring books | ready (`coloring/`, `make-coloring.js`): mandalas and geometric patterns drawn by the tool, or the customer's own PNG/JPG line art; one picture per sheet |
-| Kids workbooks, kids activity | not built yet |
+| Kids workbooks | ready (`workbook/`, `make-workbook.js`): letter, number and word tracing on handwriting lines; addition, subtraction, multiplication and division practice with answers at the back |
+| Kids activity | not built yet |
 
 ## What the customer gets
 A PDF interior that follows KDP's paperback rules: exact trim size (no bleed), mirrored margins with the
@@ -17,7 +18,7 @@ embedded fonts, lines of 0.75 pt or more, text of 7 pt or more. The page also sh
 (trim size, bleed, page count) and the spine width and full cover size for the cover.
 
 Every book also gets the pages around it, each one optional: the author's name on the title page, a copyright
-page, a how-to page (a ready text or the customer's own), a contents page (puzzle books), and a last page with
+page, a how-to page (a ready text or the customer's own), a contents page (puzzle books and workbooks), and a last page with
 a thank-you note, about the author and the author's other books.
 
 It does not make the cover or the listing.
@@ -34,6 +35,8 @@ node make-journal.js --title "Gratitude Journal for Nurses" --style prompts --pr
 node make-puzzle.js --title "Sudoku for Seniors" --type sudoku --difficulty easy --count 100 --out "<folder>"
 node make-coloring.js --title "Calm Mandalas" --source mandala --level medium --count 40 --out "<folder>"
 node make-coloring.js --title "Ocean Animals Coloring Book" --source own --images "<folder of PNG or JPG files>" --out "<folder>"
+node make-workbook.js --title "Alphabet Tracing Workbook" --type letters --out "<folder>"
+node make-workbook.js --title "Addition to 20" --type add --level medium --count 60 --out "<folder>"
 ```
 Each writes the PDF and prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
 Needs Node.js only, nothing to install. How to choose fields and columns: `TEAM-GUIDE.md`.
@@ -53,6 +56,10 @@ puzzle/index.html?type=wordsearch&title=...&difficulty=medium&seed=42&lists=Anim
 ```
 coloring/index.html?source=mandala&title=...&level=detailed&count=40&seed=42&trim=8.5x11&sides=2&border=1&test=0&numbers=1
 ```
+```
+workbook/index.html?type=add&title=...&level=medium&count=60&seed=42&answers=0&trim=8.5x11
+workbook/index.html?type=letters&size=large&each=2&case=both      ?type=numbers&upto=20      ?type=words&words=cat, dog, sun
+```
 The `link` each command prints is already in this form. A link cannot carry the customer's own pictures: they add the files on the page.
 
 ## Coloring books: what the tool draws and what it does not
@@ -61,11 +68,17 @@ It does not draw animals, people, scenes or characters, and it does not call any
 customer brings line art they drew or have the right to sell (PNG or JPG, about 2288 x 3030 pixels for a full
 8.5 x 11 page). The page warns about pictures under 300 dpi. Pictures stay in the browser; nothing is uploaded.
 
+## Kids workbooks: what is in them and what is not
+Tracing letters and numbers are drawn by the tool as plain print letters (lines and circles), solid as the model
+and dashed to trace, on three handwriting lines. English letters, numbers and `- ' . , ! ?` only. There are no
+stroke-order arrows and no pictures (no "A is for apple" drawings). Math pages are made fresh each run from a
+seed; every answer at the back is worked out by the tool and checked by `test/check.mjs`.
+
 ## Check
 ```
 node test/check.mjs
 ```
-Takes about three minutes. Builds 68 log books, journals, puzzle books and coloring books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall), and that coloring pictures sit on right-hand pages with an empty back.
+Takes about four minutes. Builds 82 log books, journals, puzzle books, coloring books and kids workbooks into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall), that coloring pictures sit on right-hand pages with an empty back, and that every math answer in a workbook is right.
 `test/preview.html` shows the first three pages side by side.
 
 ## Files

@@ -14,7 +14,7 @@ const FLAGS = ['help', 'no-numbers', 'no-owner', 'no-copyright', 'no-how-to', 'n
 const PAGES_HELP = '  --pages      24 to 828 (590 for 8.5x11), made even   (default 120)';
 const COMMON_HELP = `  --title      book title
   --subtitle   line under the title on the title page
-  --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9; coloring books 8.5x11)
+  --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9; coloring books and workbooks 8.5x11)
   --no-numbers no page numbers        --no-owner   no "This book belongs to" lines
   --author     author or pen name: printed on the title page and the copyright page
   --year       copyright year   (default: this year)
@@ -70,7 +70,7 @@ async function run(spec) {
       o = JSON.parse(JSON.stringify(p));
       delete o.id; delete o.name;
     }
-    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles or pictures.');
+    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles, pictures or practice pages.');
     if (a.title != null) o.title = a.title;
     if (a.subtitle != null) o.subtitle = a.subtitle;
     if (!o.title) throw new Error('--title is missing.');

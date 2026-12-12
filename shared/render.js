@@ -1,11 +1,11 @@
 /* Turns a book (a list of pages, each a list of drawing steps) into a print PDF
    or a canvas preview. Every maker builds pages with the same few steps:
-     { t: 'line', x1, y1, x2, y2, w, gray }
+     { t: 'line', x1, y1, x2, y2, w, gray, dash }      dash: [on, off] in points, for a dashed line
      { t: 'rect', x, y, w, h, line, gray, fill }       fill/gray: 0 = black, 1 = white
      { t: 'dot',  x, y, r, gray }
      { t: 'text', x, y, s, size, bold, align, maxW, gray }   y is the baseline
      { t: 'tpl',  key }      draws book.templates[key]; in the PDF its lines are stored once
-     { t: 'path', d, w, gray, box }   d: an SVG path in page points (M L Q C Z, absolute); box: [x0, y0, x1, y1]
+     { t: 'path', d, w, gray, box, dash }   d: an SVG path in page points (M L Q C Z, absolute); box: [x0, y0, x1, y1]
      { t: 'image', key, x, y, w, h }  draws book.images[key]: { bytes, type: 'png' | 'jpg', bitmap (preview only) }
    Units are points, origin at the top left of the page. */
 (function (root) {
@@ -65,11 +65,15 @@
         var o = steps[i];
         if (o.t === 'path') {
           if (!round) { page.pushOperators(PDFLib.setLineJoin(PDFLib.LineJoinStyle.Round)); round = true; }
-          page.drawSvgPath(o.d, { x: 0, y: H, borderWidth: lineW(o.w), borderColor: g(o.gray || 0), borderLineCap: PDFLib.LineCapStyle.Round });
+          var po = { x: 0, y: H, borderWidth: lineW(o.w), borderColor: g(o.gray || 0), borderLineCap: PDFLib.LineCapStyle.Round };
+          if (o.dash) { po.borderDashArray = o.dash; po.borderDashPhase = 0; }
+          page.drawSvgPath(o.d, po);
         } else if (o.t === 'image') {
           if (pics[o.key]) page.drawImage(pics[o.key], { x: o.x, y: H - o.y - o.h, width: o.w, height: o.h });
         } else if (o.t === 'line') {
-          page.drawLine({ start: { x: o.x1, y: H - o.y1 }, end: { x: o.x2, y: H - o.y2 }, thickness: lineW(o.w), color: g(o.gray || 0) });
+          var lo = { start: { x: o.x1, y: H - o.y1 }, end: { x: o.x2, y: H - o.y2 }, thickness: lineW(o.w), color: g(o.gray || 0) };
+          if (o.dash) { lo.dashArray = o.dash; lo.dashPhase = 0; }
+          page.drawLine(lo);
         } else if (o.t === 'rect') {
           var r = { x: o.x, y: H - o.y - o.h, width: o.w, height: o.h };
           if (o.fill != null) r.color = g(o.fill);
@@ -152,15 +156,18 @@
       var o = steps[i];
       if (o.t === 'path') {
         c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.w); c.lineJoin = 'round'; c.lineCap = 'round';
+        c.setLineDash(o.dash || []);
         c.stroke(new Path2D(o.d));
-        c.lineJoin = 'miter'; c.lineCap = 'butt';
+        c.setLineDash([]); c.lineJoin = 'miter'; c.lineCap = 'butt';
       } else if (o.t === 'image') {
         var im = (book.images || {})[o.key];
         if (im && im.bitmap) c.drawImage(im.bitmap, o.x, o.y, o.w, o.h);
         else { c.fillStyle = '#eee'; c.fillRect(o.x, o.y, o.w, o.h); }
       } else if (o.t === 'line') {
         c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.w);
+        c.setLineDash(o.dash || []);
         c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
+        c.setLineDash([]);
       } else if (o.t === 'rect') {
         if (o.fill != null) { c.fillStyle = gray(o.fill); c.fillRect(o.x, o.y, o.w, o.h); }
         if (o.line !== 0) { c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.line); c.strokeRect(o.x, o.y, o.w, o.h); }

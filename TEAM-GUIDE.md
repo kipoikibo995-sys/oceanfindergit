@@ -111,3 +111,27 @@ node make-coloring.js --title "Ocean Animals Coloring Book" --source own --image
 - 8.5x11 is the default size. At least 10 pictures are needed to reach KDP's 24 pages one-sided; 30 to 50 is usual.
 - The answer gives `pictures` and, for drawn pictures, `seed`. The same seed with the same options draws the same book.
 - The tips page says pencils work and markers can show through. Do not promise that markers will not bleed.
+
+## Kids workbooks
+```
+node make-workbook.js --title "Alphabet Tracing Workbook" --type letters --author "Pen Name" --out "<folder>"
+node make-workbook.js --title "Number Tracing 0 to 20" --type numbers --upto 20 --author "Pen Name" --out "<folder>"
+node make-workbook.js --title "My First Words" --type words --words-file "<words.txt>" --author "Pen Name" --out "<folder>"
+node make-workbook.js --title "Addition to 20" --type add --level medium --count 60 --author "Pen Name" --out "<folder>"
+```
+- Tracing: `--type letters`, `numbers` or `words`. `--size large` for the youngest children, `medium`, `small`
+  for children who already write. `--each 2` gives two pages for each letter or number: one to trace, one to
+  write alone. `--case upper` or `lower` for one kind of letter only.
+- Words: you write the word list for the niche (animals, colors, family words, a child's own name), 40 to 100
+  words, in a text file, one per line. English letters only: a word with an accent or another alphabet is
+  left out and named in the warnings. Do not copy a published word list from a named program or a school.
+- Math: `--type add`, `subtract`, `multiply`, `divide` or `mixed`; `--level easy`, `medium`, `hard` (the help text
+  says what each means). `--count` is the number of practice pages; 50 to 100 is usual. Answers go at the back
+  unless `--no-answers`. The answer gives `seed`: the same seed with the same options makes the same book.
+- 8.5x11 is the default size and the one buyers of workbooks expect.
+- The title and subtitle must say what is in the book ("Addition to 20", "Trace the letters A to Z"). Do not
+  write an age, a school grade, "curriculum", "teacher approved", or a promise of what the child will learn
+  unless the customer asks for it and takes responsibility for it. Never promise results.
+- There are no stroke-order arrows and no pictures in these pages. If the customer wants "A is for apple"
+  pictures, say plainly that this tool does not draw them.
+- Read the warnings: "The book is short" means free practice pages were added to reach 24 pages; add words or pages.

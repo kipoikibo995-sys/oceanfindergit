@@ -16,12 +16,14 @@
 <script src="../puzzle/puzzle.js"></script>
 <script src="../coloring/generate.js"></script>
 <script src="../coloring/coloring.js"></script>
+<script src="../workbook/glyphs.js"></script>
+<script src="../workbook/workbook.js"></script>
 <script>
 var q = new URLSearchParams(location.search);
-var maker = q.get('maker') === 'journal' ? OceanJournal : q.get('maker') === 'puzzle' ? OceanPuzzle : q.get('maker') === 'coloring' ? OceanColoring : OceanLogbook;
+var maker = q.get('maker') === 'journal' ? OceanJournal : q.get('maker') === 'puzzle' ? OceanPuzzle : q.get('maker') === 'coloring' ? OceanColoring : q.get('maker') === 'workbook' ? OceanWorkbook : OceanLogbook;
 var p = maker.PRESETS.filter(function (x) { return x.id === q.get('preset'); })[0] || (q.get('style') ? {} : maker.PRESETS[1]);
-var o = Object.assign({}, p, { trim: q.get('trim') || (q.get('maker') === 'coloring' ? '8.5x11' : '6x9'), pages: Number(q.get('pages')) || 120 });
-['title', 'style', 'spacing', 'weekStart', 'type', 'difficulty', 'count', 'seed', 'source', 'level'].forEach(function (k) { if (q.get(k)) o[k] = q.get(k); });
+var o = Object.assign({}, p, { trim: q.get('trim') || (q.get('maker') === 'coloring' || q.get('maker') === 'workbook' ? '8.5x11' : '6x9'), pages: Number(q.get('pages')) || 120 });
+['title', 'style', 'spacing', 'weekStart', 'type', 'difficulty', 'count', 'seed', 'source', 'level', 'size', 'each', 'letterCase', 'upto', 'words'].forEach(function (k) { if (q.get(k)) o[k] = q.get(k); });
 if (q.get('prompts')) o.prompts = q.get('prompts').split(';');
 var book = maker.build(o), w = Number(q.get('w')) || 255;
 var styles = (q.get('styles') || '').split(',').filter(Boolean); // ?maker=journal&styles=lined,dotted,grid shows page 2 of each

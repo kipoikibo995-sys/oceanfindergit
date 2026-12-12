@@ -1,4 +1,4 @@
-// Builds log books, journals, puzzle books and coloring books and checks each PDF against the KDP rules in shared/kdp.js.
+// Builds log books, journals, puzzle books, coloring books and kids workbooks and checks each PDF against the KDP rules in shared/kdp.js.
 // Run: node test/check.mjs      (sample PDFs land in test/out/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -17,6 +17,8 @@ const Journal = require('../journal/journal.js');
 const Puzzle = require('../puzzle/puzzle.js');
 const Gen = require('../puzzle/generate.js');
 const Coloring = require('../coloring/coloring.js');
+const Workbook = require('../workbook/workbook.js');
+const Glyphs = require('../workbook/glyphs.js');
 const zlib = require('node:zlib');
 
 // A small PNG made here, so the "own pictures" path is tested without shipping picture files.
@@ -33,6 +35,7 @@ function png(w, h, alpha) {
 const out = path.join(here, 'out');
 fs.mkdirSync(out, { recursive: true });
 let failed = 0;
+const ix0 = book => book.index.first;
 const fail = (name, msg) => { failed++; console.log('FAIL ' + name + ': ' + msg); };
 
 const cases = [];
@@ -47,6 +50,11 @@ for (const p of Coloring.PRESETS.slice(0, 3)) for (const [trim, level, seed] of 
 cases.push({ id: 'coloring-two-sided', maker: Coloring, title: 'Both sides', source: 'mix', count: 31, seed: 24, trim: '8.5x11', oneSided: false, border: true, pageNumbers: true, testPage: false });
 cases.push({ id: 'coloring-many', maker: Coloring, title: 'Many', source: 'mandala', count: 5000, seed: 25, trim: '8.5x11', level: 'simple' });
 cases.push({ id: 'coloring-own', maker: Coloring, title: 'Own pictures', source: 'own', trim: '8.5x11', border: true, images: [...Array(12)].map((_, i) => ({ name: 'page-' + (i + 1) + '.png', bytes: i === 1 ? png(300, 200, false) : i === 2 ? png(400, 900, true) : png(600, 800, false) })).concat([{ name: 'notes.txt', bytes: new Uint8Array(40) }]) });
+Workbook.PRESETS.forEach((p, i) => cases.push({ ...p, id: 'workbook-' + p.id, maker: Workbook, trim: ['8.5x11', '6x9', '5x8'][i % 3], level: ['easy', 'medium', 'hard'][i % 3], seed: 31 + i, count: 30 }));
+cases.push({ id: 'workbook-many', maker: Workbook, title: 'Many', type: 'add', level: 'hard', count: 5000, seed: 41, trim: '8.5x11' });
+cases.push({ id: 'workbook-few-words', maker: Workbook, title: 'Few words', type: 'words', size: 'large', each: 1, trim: '5x8', words: 'cat, na\u00EFve, supercalifragilisticexpialidocious, dog, cat' });
+cases.push({ id: 'workbook-small-letters', maker: Workbook, title: 'Small letters', type: 'letters', letterCase: 'lower', each: 4, size: 'small', trim: '5.5x8.5', pageNumbers: false });
+cases.push({ id: 'workbook-to-ten', maker: Workbook, title: 'To ten', type: 'numbers', upto: 10, each: 1, size: 'medium', trim: '7x10' });
 const full = { author: 'A Very Long Pen Name For An Author Of Many Books', year: 2026, about: ['First paragraph about the author, long enough to wrap over more than one line on a small page.', 'Second paragraph.'], alsoBy: ['Book one', 'Book two', 'Book three'] };
 const bare = { copyrightPage: false, howTo: false, contentsPage: false, thanksPage: false };
 cases.push({ ...Logbook.PRESETS[1], ...full, id: 'extras-full-log', trim: '5x8', pages: 24 });
@@ -57,6 +65,8 @@ cases.push({ ...Puzzle.PRESETS[0], ...full, id: 'extras-full-puzzle', maker: Puz
 cases.push({ ...Puzzle.PRESETS[2], ...bare, id: 'extras-bare-puzzle', maker: Puzzle, trim: '6x9', count: 30, seed: 4 });
 cases.push({ ...Coloring.PRESETS[0], ...full, id: 'extras-full-coloring', maker: Coloring, trim: '6x9', count: 12, seed: 26 });
 cases.push({ ...Coloring.PRESETS[1], ...bare, id: 'extras-bare-coloring', maker: Coloring, trim: '8.5x11', count: 12, seed: 27 });
+cases.push({ ...Workbook.PRESETS[0], ...full, id: 'extras-full-workbook', maker: Workbook, trim: '6x9' });
+cases.push({ ...Workbook.PRESETS[5], ...bare, id: 'extras-bare-workbook', maker: Workbook, trim: '8.5x11', count: 30, seed: 42, answers: false });
 cases.push({ ...Logbook.PRESETS[1], trim: '8.5x11', pages: 200 });
 cases.push({ ...Logbook.PRESETS[2], trim: '5x8', pages: 24 });
 cases.push({ ...Logbook.PRESETS[3], trim: '8.5x11', pages: 9999 });   // must clamp to 590
@@ -83,6 +93,28 @@ for (const c of cases) {
     if (c.id === 'coloring-own' && (book.count !== 12 || book.warnings.length !== 2)) fail(name, 'own pictures: expected 12 pictures and 2 warnings, got ' + book.count + ' and ' + book.warnings.length);
   }
 
+  // 0c. workbooks: every printed answer is right, every letter can be drawn, tracing pages have dashed letters
+  if (book.kind === 'workbook') {
+    if (book.pages.length !== s.pages) fail(name, 'page count mismatch');
+    if (book.trace) {
+      if (Glyphs.missing('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789').length) fail(name, 'a letter or number has no drawing');
+      const paths = Render.flat(book, ix0(book)).filter(o => o.t === 'path');
+      if (!paths.some(o => o.dash) || !paths.some(o => !o.dash)) fail(name, 'the first practice page needs solid and dashed letters');
+      for (const p of book.pages) for (const o of p) if (o.t === 'path' && (!/^[MLCZ0-9 .\-]+$/.test(o.d) || o.w < KDP.MIN_LINE_PT)) fail(name, 'a letter is broken or its line is too thin');
+      if (c.id === 'workbook-few-words' && (book.count !== 2 || book.warnings.length !== 3)) fail(name, 'few words: expected 2 words and 3 warnings, got ' + book.count + ' and ' + book.warnings.length);
+    } else {
+      if (book.problems.length !== book.count || book.problems.some(l => l.length !== book.per)) fail(name, 'wrong number of problems');
+      for (const l of book.problems) for (const p of l) {
+        const right = p.op === 'add' ? p.a + p.b : p.op === 'subtract' ? p.a - p.b : p.op === 'multiply' ? p.a * p.b : p.a / p.b;
+        if (p.ans !== right || !Number.isInteger(right) || right < 0 || p.a > 144 || (p.op === 'add' && right > 100)) fail(name, 'a problem or its answer is wrong: ' + JSON.stringify(p));
+      }
+      const key = book.index.answers == null ? '' : book.pages.slice(book.index.answers).flatMap(p => p.filter(o => o.t === 'text').map(o => o.s)).join('|');
+      if (book.answers && !key.includes('|1) ' + book.problems[0][0].ans + '|')) fail(name, 'the answer pages do not print the answers');
+      if (!book.answers && book.index.answers != null) fail(name, 'answers switched off but still there');
+      if (c.id === 'workbook-many' && (book.count >= 5000 || !book.warnings.length)) fail(name, 'too many practice pages were not cut');
+    }
+  }
+
   // 0. puzzles: every answer in the book is right
   for (const it of book.items || []) {
     if (book.type === 'sudoku') {
@@ -105,7 +137,7 @@ for (const c of cases) {
       if (!ok) fail(name, 'a maze solution walks through a wall');
     }
   }
-  if (book.type && (book.items.length !== book.count || book.pages.length !== book.setup.pages)) fail(name, 'puzzle or page count mismatch');
+  if (book.items && (book.items.length !== book.count || book.pages.length !== book.setup.pages)) fail(name, 'puzzle or page count mismatch');
 
   // 0b. the extra pages are where the book says, and switched-off ones are gone
   const ix = book.index || {};

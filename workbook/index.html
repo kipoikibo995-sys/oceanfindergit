@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kids Workbook Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Kids Workbook Maker</h1>
+  <p>Tracing pages for letters, numbers and your own words, or math practice pages with the answers at the back. Download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Kind of workbook
+      <select id="type"></select>
+    </label>
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <label id="wordsBox">Words to trace <span class="hint">(separated by commas or one per line; English letters and numbers)</span>
+      <textarea id="words" rows="6"></textarea>
+    </label>
+    <div class="row">
+      <label id="sizeBox">Letter size
+        <select id="size">
+          <option value="large">Large</option>
+          <option value="medium">Medium</option>
+          <option value="small">Small</option>
+        </select>
+      </label>
+      <label id="eachBox"><span id="eachLabel">Pages for each letter</span>
+        <select id="each">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </label>
+      <label id="caseBox">Letters
+        <select id="case">
+          <option value="both">Capital and small</option>
+          <option value="upper">Capital only</option>
+          <option value="lower">Small only</option>
+        </select>
+      </label>
+      <label id="uptoBox">Numbers
+        <select id="upto">
+          <option value="10">0 to 10</option>
+          <option value="20">0 to 20</option>
+        </select>
+      </label>
+      <label id="levelBox">Level
+        <select id="level"></select>
+      </label>
+      <label id="countBox">Practice pages
+        <input id="count" type="number" min="1" max="300">
+      </label>
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+    </div>
+    <div class="row" id="seedBox">
+      <label>Problem set number <span class="hint">(the same number gives the same problems)</span>
+        <input id="seed" type="number" min="1" max="2147483647">
+      </label>
+      <label>&nbsp;
+        <button id="reroll" type="button" class="second">New problems</button>
+      </label>
+    </div>
+    <div class="row checks">
+      <label id="answersBox"><input id="answers" type="checkbox" checked> Answers at the back</label>
+      <label><input id="numbers" type="checkbox" checked> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" line</label>
+    </div>
+    <div id="extras"></div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">The page count comes from the practice pages. Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="title">Title page</button>
+      <button type="button" data-page="copyright">Copyright</button>
+      <button type="button" data-page="contents">Contents</button>
+      <button type="button" data-page="howto">Note for grown-ups</button>
+      <button type="button" data-page="first" class="on">First page</button>
+      <button type="button" data-page="second">Second page</button>
+      <button type="button" data-page="answers">Answers</button>
+      <button type="button" data-page="last">Last page</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title and words you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
+<script src="../shared/extras.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="glyphs.js"></script>
+<script src="workbook.js"></script>
+<script>
+(function () {
+  var $ = OceanUI.$, W = OceanWorkbook;
+  var kind = function () { return W.TYPES.filter(function (t) { return t.id === $('type').value; })[0]; };
+  var ui = OceanUI.mount({
+    build: W.build,
+    read: function () {
+      return {
+        title: $('title').value, subtitle: $('subtitle').value, type: $('type').value, size: $('size').value,
+        each: $('each').value, letterCase: $('case').value, upto: $('upto').value, words: $('words').value,
+        level: $('level').value, count: $('count').value, seed: $('seed').value, answers: $('answers').checked,
+        trim: $('trim').value, pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+      };
+    },
+    hasContents: true
+  });
+
+  W.TYPES.forEach(function (t) { $('type').add(new Option(t.name, t.id)); });
+  var newSeed = function () { return Math.floor(Math.random() * 2147483646) + 1; };
+  function show() {
+    var t = kind(), id = t.id, trace = !!t.trace;
+    $('wordsBox').hidden = id !== 'words'; $('sizeBox').hidden = !trace; $('eachBox').hidden = !trace;
+    $('caseBox').hidden = id !== 'letters'; $('uptoBox').hidden = id !== 'numbers';
+    $('levelBox').hidden = trace; $('countBox').hidden = trace; $('seedBox').hidden = trace; $('answersBox').hidden = trace;
+    $('eachLabel').textContent = id === 'letters' ? 'Pages for each letter' : id === 'numbers' ? 'Pages for each number' : 'Lines for each word (x2)';
+    if (!trace) { // the level names say what they mean for this kind
+      var keep = $('level').value || 'easy';
+      $('level').innerHTML = '';
+      W.LEVELS.forEach(function (lv) { $('level').add(new Option(lv.charAt(0).toUpperCase() + lv.slice(1) + ': ' + W.LEVEL_NOTE[id][lv], lv)); });
+      $('level').value = keep;
+    }
+  }
+  // Each kind starts from its own title and settings; the customer changes them.
+  function useType(id) {
+    var p = W.PRESETS.filter(function (x) { return x.type === id; })[0] || W.PRESETS[0];
+    $('type').value = p.type; $('title').value = p.title; $('subtitle').value = p.subtitle;
+    $('size').value = p.size || 'large'; $('each').value = p.each || 2; $('case').value = p.letterCase || 'both';
+    $('upto').value = p.upto || 20; $('count').value = p.count || 60;
+    show();
+    $('level').value = p.level || 'easy';
+  }
+  $('type').addEventListener('change', function () { useType(this.value); ui.draw(); });
+  $('reroll').addEventListener('click', function () { $('seed').value = newSeed(); ui.draw(); });
+
+  // Defaults, then anything passed in the link
+  // (?type=add&title=...&level=medium&count=60&seed=42&answers=0   ?type=letters&size=large&each=2&case=both
+  //  ?type=numbers&upto=20   ?type=words&words=cat, dog, sun&trim=8.5x11)
+  var q = new URLSearchParams(location.search);
+  var preset = W.PRESETS.filter(function (x) { return x.id === q.get('preset') || x.type === q.get('type'); })[0];
+  $('words').value = W.SAMPLE_WORDS.join(', ');
+  useType(preset ? preset.type : 'letters');
+  ['title', 'subtitle'].forEach(function (k) { if (q.get(k)) $(k).value = q.get(k); });
+  if (W.SIZES.indexOf(q.get('size')) >= 0) $('size').value = q.get('size');
+  if (parseInt(q.get('each'), 10) >= 1 && parseInt(q.get('each'), 10) <= 4) $('each').value = parseInt(q.get('each'), 10);
+  if (['both', 'upper', 'lower'].indexOf(q.get('case')) >= 0) $('case').value = q.get('case');
+  if (q.get('upto') === '10' || q.get('upto') === '20') $('upto').value = q.get('upto');
+  if (q.get('words')) $('words').value = q.get('words');
+  if (W.LEVELS.indexOf(q.get('level')) >= 0) $('level').value = q.get('level');
+  if (parseInt(q.get('count'), 10)) $('count').value = parseInt(q.get('count'), 10);
+  if (q.get('answers') === '0') $('answers').checked = false;
+  $('trim').value = q.get('trim') ? OceanKDP.trim(q.get('trim')).id : '8.5x11';
+  $('seed').value = parseInt(q.get('seed'), 10) > 0 ? parseInt(q.get('seed'), 10) : newSeed();
+  ui.start();
+})();
+</script>
+</body>
+</html>
