@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coloring Book Maker</title>
+<link rel="stylesheet" href="../shared/app.css">
+</head>
+<body>
+<header class="top">
+  <a class="back" href="../index.html">&larr; All book makers</a>
+  <h1>Coloring Book Maker</h1>
+  <p>Mandalas and patterns drawn for you, or your own pictures: one picture per page. Download the interior PDF and upload it to KDP.</p>
+</header>
+
+<main class="work">
+  <form id="form" class="panel" autocomplete="off">
+    <label>Pictures
+      <select id="source"></select>
+    </label>
+    <label>Book title
+      <input id="title" type="text" maxlength="120">
+    </label>
+    <label>Subtitle <span class="hint">(optional, title page only)</span>
+      <input id="subtitle" type="text" maxlength="160">
+    </label>
+    <div id="ownBox">
+      <label>Your pictures <span class="hint">(black and white line art, PNG or JPG. One file becomes one page, in file-name order. They stay on your computer.)</span>
+        <input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+      </label>
+      <div class="row">
+        <p id="fileNote" class="hint">No pictures yet.</p>
+        <button id="clear" type="button" class="second">Remove all pictures</button>
+      </div>
+      <p class="hint">Use only pictures you drew or have the right to sell in a book.</p>
+    </div>
+    <div class="row">
+      <label id="levelBox">Detail
+        <select id="level">
+          <option value="simple">Simple (thick lines, for children)</option>
+          <option value="medium">Medium</option>
+          <option value="detailed">Detailed (for adults)</option>
+        </select>
+      </label>
+      <label id="countBox">Pictures
+        <input id="count" type="number" min="1" max="200">
+      </label>
+      <label>Trim size
+        <select id="trim"></select>
+      </label>
+    </div>
+    <div class="row" id="seedBox">
+      <label>Picture set number <span class="hint">(the same number gives the same pictures)</span>
+        <input id="seed" type="number" min="1" max="2147483647">
+      </label>
+      <label>&nbsp;
+        <button id="reroll" type="button" class="second">New pictures</button>
+      </label>
+    </div>
+    <div class="row checks">
+      <label><input id="oneSided" type="checkbox" checked> One picture per sheet (empty back)</label>
+      <label><input id="border" type="checkbox"> Frame around each picture</label>
+      <label><input id="test" type="checkbox" checked> Color test page</label>
+      <label><input id="numbers" type="checkbox"> Page numbers</label>
+      <label><input id="owner" type="checkbox" checked> "This book belongs to" line</label>
+    </div>
+    <div id="extras"></div>
+    <button id="download" type="button" class="primary">Download interior PDF</button>
+    <p id="status" class="status" role="status"></p>
+
+    <section class="kdp">
+      <h2>Type this into KDP</h2>
+      <table id="setup"></table>
+      <p class="hint">The page count comes from the number of pictures. Before you publish, open KDP's Print Previewer and look at every warning it shows.</p>
+    </section>
+  </form>
+
+  <section class="preview">
+    <div class="tabs" id="tabs">
+      <button type="button" data-page="title">Title page</button>
+      <button type="button" data-page="copyright">Copyright</button>
+      <button type="button" data-page="howto">Tips</button>
+      <button type="button" data-page="test">Test page</button>
+      <button type="button" data-page="first" class="on">First picture</button>
+      <button type="button" data-page="second">Second picture</button>
+      <button type="button" data-page="last">Last page</button>
+    </div>
+    <canvas id="canvas" aria-label="Page preview"></canvas>
+    <ul id="warnings" class="warnings"></ul>
+  </section>
+</main>
+
+<footer class="foot">
+  An independent tool, not affiliated with or endorsed by Amazon. KDP is a trademark of Amazon.com, Inc.
+  You are responsible for the title, words and pictures you put in your book. Print rules can change: confirm them in KDP.
+</footer>
+
+<script src="../vendor/pdf-lib.min.js"></script>
+<script src="../vendor/fontkit.umd.min.js"></script>
+<script src="../vendor/inter-font.js"></script>
+<script src="../shared/kdp.js"></script>
+<script src="../shared/layout.js"></script>
+<script src="../shared/extras.js"></script>
+<script src="../shared/render.js"></script>
+<script src="../shared/ui.js"></script>
+<script src="generate.js"></script>
+<script src="coloring.js"></script>
+<script>
+(function () {
+  var $ = OceanUI.$, pictures = [];
+  var ui = OceanUI.mount({
+    build: OceanColoring.build,
+    read: function () {
+      return {
+        title: $('title').value, subtitle: $('subtitle').value, source: $('source').value, level: $('level').value,
+        count: $('count').value, seed: $('seed').value, trim: $('trim').value, images: pictures,
+        oneSided: $('oneSided').checked, border: $('border').checked, testPage: $('test').checked,
+        pageNumbers: $('numbers').checked, ownerLines: $('owner').checked
+      };
+    }
+  });
+
+  OceanColoring.SOURCES.forEach(function (s) { $('source').add(new Option(s.name, s.id)); });
+  var newSeed = function () { return Math.floor(Math.random() * 2147483646) + 1; };
+  function show() {
+    var own = $('source').value === 'own';
+    $('ownBox').hidden = !own; $('levelBox').hidden = own; $('countBox').hidden = own; $('seedBox').hidden = own;
+    $('fileNote').textContent = pictures.length ? pictures.length + ' picture(s) added.' : 'No pictures yet.';
+  }
+  function useSource(id) {
+    var p = OceanColoring.PRESETS.filter(function (x) { return x.source === id; })[0] || OceanColoring.PRESETS[0];
+    $('source').value = p.source; $('title').value = p.title; $('subtitle').value = p.subtitle;
+    $('level').value = p.level || 'medium'; $('count').value = p.count || 40;
+    show();
+  }
+  $('source').addEventListener('change', function () { useSource(this.value); ui.draw(); });
+  $('reroll').addEventListener('click', function () { $('seed').value = newSeed(); ui.draw(); });
+  $('clear').addEventListener('click', function () { pictures.length = 0; $('files').value = ''; show(); ui.draw(); });
+
+  // A chosen file -> { name, bytes, bitmap }. PNG and JPG go into the PDF as they are; a see-through PNG
+  // or another format is first painted on white and saved as PNG. Nothing leaves this computer.
+  async function load(file) {
+    var bytes = new Uint8Array(await file.arrayBuffer()), info = OceanColoring.imageInfo(bytes);
+    var full = await createImageBitmap(file);
+    if (!info || info.alpha) {
+      var c = document.createElement('canvas'); c.width = full.width; c.height = full.height;
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(full, 0, 0);
+      var blob = await new Promise(function (done) { c.toBlob(done, 'image/png'); });
+      bytes = new Uint8Array(await blob.arrayBuffer());
+    }
+    var small = document.createElement('canvas'), k = Math.min(1, 900 / full.width);
+    small.width = Math.max(1, Math.round(full.width * k)); small.height = Math.max(1, Math.round(full.height * k));
+    var sg = small.getContext('2d'); sg.fillStyle = '#fff'; sg.fillRect(0, 0, small.width, small.height); sg.drawImage(full, 0, 0, small.width, small.height);
+    full.close();
+    return { name: file.name, bytes: bytes, bitmap: small };
+  }
+  $('files').addEventListener('change', async function () {
+    var list = Array.prototype.slice.call(this.files), bad = [];
+    $('status').textContent = 'Reading your pictures...';
+    for (var i = 0; i < list.length; i++) {
+      try { pictures.push(await load(list[i])); } catch (e) { bad.push(list[i].name); }
+    }
+    pictures.sort(function (a, b) { return a.name.localeCompare(b.name, 'en', { numeric: true }); });
+    $('status').textContent = bad.length ? 'Could not read: ' + bad.join(', ') : '';
+    this.value = '';
+    show(); ui.draw();
+  });
+
+  // Defaults, then anything passed in the link
+  // (?source=mandala&title=...&level=detailed&count=40&seed=42&trim=8.5x11&sides=2&border=1&test=0&numbers=1)
+  var q = new URLSearchParams(location.search);
+  var preset = OceanColoring.PRESETS.filter(function (x) { return x.id === q.get('preset') || x.source === q.get('source'); })[0];
+  useSource(preset ? preset.source : 'mandala');
+  ['title', 'subtitle'].forEach(function (k) { if (q.get(k) != null && (q.get(k) || k === 'subtitle') && q.has(k)) $(k).value = q.get(k); });
+  if (OceanColoring.LEVELS.indexOf(q.get('level')) >= 0) $('level').value = q.get('level');
+  if (parseInt(q.get('count'), 10)) $('count').value = parseInt(q.get('count'), 10);
+  $('trim').value = q.get('trim') ? OceanKDP.trim(q.get('trim')).id : '8.5x11';
+  if (q.get('sides') === '2') $('oneSided').checked = false;
+  if (q.get('border') === '1') $('border').checked = true;
+  if (q.get('test') === '0') $('test').checked = false;
+  if (q.get('numbers') === '1') $('numbers').checked = true;
+  $('seed').value = parseInt(q.get('seed'), 10) > 0 ? parseInt(q.get('seed'), 10) : newSeed();
+  ui.start();
+})();
+</script>
+</body>
+</html>

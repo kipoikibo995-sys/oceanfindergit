@@ -91,3 +91,23 @@ also get a contents page. You only add what is the customer's own:
 - The answer lists the pages that were added in `extraPages`. These pages count toward the page total.
 - The thank-you note asks for an honest review and promises nothing in return. Do not change it into an
   offer of a gift or a discount for a review: stores forbid that.
+
+## Coloring books
+```
+node make-coloring.js --title "Calm Mandalas for Adults" --source mandala --level detailed --count 40 --author "Pen Name" --out "<folder>"
+node make-coloring.js --title "Ocean Animals Coloring Book" --source own --images "<folder of PNG or JPG files>" --author "Pen Name" --out "<folder>"
+```
+- `--source mandala`, `pattern` or `mix`: the tool draws the pictures. They are abstract designs (mandalas,
+  geometric patterns). `--level simple` is for children (thick lines, big areas), `detailed` for adults.
+- `--source own --images <folder>`: the customer's pictures, one file per page, in file-name order
+  (name them 01.png, 02.png ...). Use this for any niche that needs a subject: animals, flowers, vehicles, holidays.
+- This tool cannot draw a subject. If the niche needs one and the customer has no pictures, say so plainly;
+  do not sell mandalas as "ocean animals". Never take pictures from the web or from another book: the customer
+  must own them or have the right to sell them. Pictures in a known cartoon or brand style are not allowed.
+- Pictures should be black lines on white, about 2288 x 3030 pixels for a full 8.5 x 11 page. Read the warnings:
+  "under 300 dpi" means the picture can print blurry, "see-through background" means save it again on white.
+- One-sided is the default (each picture alone on its sheet, the back empty). Keep it unless the customer asks:
+  buyers of coloring books expect it. `--two-sided` halves the page count.
+- 8.5x11 is the default size. At least 10 pictures are needed to reach KDP's 24 pages one-sided; 30 to 50 is usual.
+- The answer gives `pictures` and, for drawn pictures, `seed`. The same seed with the same options draws the same book.
+- The tips page says pencils work and markers can show through. Do not promise that markers will not bleed.

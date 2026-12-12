@@ -7,7 +7,8 @@ Small web tools that make print-ready KDP paperback interiors. One kind of book 
 | Log books | ready (`logbook/`, `make-logbook.js`) |
 | Journals & planners | ready (`journal/`, `make-journal.js`): lined, dot grid, graph, guided journal with prompts, daily, weekly, monthly |
 | Puzzle books | ready (`puzzle/`, `make-puzzle.js`): sudoku, word search from your own word lists, mazes; solutions at the back |
-| Coloring, kids workbooks, kids activity | not built yet (they need pictures) |
+| Coloring books | ready (`coloring/`, `make-coloring.js`): mandalas and geometric patterns drawn by the tool, or the customer's own PNG/JPG line art; one picture per sheet |
+| Kids workbooks, kids activity | not built yet |
 
 ## What the customer gets
 A PDF interior that follows KDP's paperback rules: exact trim size (no bleed), mirrored margins with the
@@ -31,6 +32,8 @@ Static files, no server code and no build step.
 node make-logbook.js --title "Kayak Fishing Log Book" --fields "Date;Launch site" --columns "Time;Species|2;Notes|3" --out "<folder>"
 node make-journal.js --title "Gratitude Journal for Nurses" --style prompts --prompts "Today I am grateful for;A patient who made me smile" --out "<folder>"
 node make-puzzle.js --title "Sudoku for Seniors" --type sudoku --difficulty easy --count 100 --out "<folder>"
+node make-coloring.js --title "Calm Mandalas" --source mandala --level medium --count 40 --out "<folder>"
+node make-coloring.js --title "Ocean Animals Coloring Book" --source own --images "<folder of PNG or JPG files>" --out "<folder>"
 ```
 Each writes the PDF and prints JSON (file, KDP values, warnings, the link that opens the same book in the web page).
 Needs Node.js only, nothing to install. How to choose fields and columns: `TEAM-GUIDE.md`.
@@ -47,13 +50,22 @@ journal/index.html?title=...&style=prompts&prompts=First;Second&spacing=college&
 ```
 puzzle/index.html?type=wordsearch&title=...&difficulty=medium&seed=42&lists=Animals: lion, tiger;Fruits: apple, pear&trim=6x9
 ```
-The `link` each command prints is already in this form.
+```
+coloring/index.html?source=mandala&title=...&level=detailed&count=40&seed=42&trim=8.5x11&sides=2&border=1&test=0&numbers=1
+```
+The `link` each command prints is already in this form. A link cannot carry the customer's own pictures: they add the files on the page.
+
+## Coloring books: what the tool draws and what it does not
+It draws abstract designs only: mandalas and geometric patterns, three levels of detail, a new set each run.
+It does not draw animals, people, scenes or characters, and it does not call any picture service. For those the
+customer brings line art they drew or have the right to sell (PNG or JPG, about 2288 x 3030 pixels for a full
+8.5 x 11 page). The page warns about pictures under 300 dpi. Pictures stay in the browser; nothing is uploaded.
 
 ## Check
 ```
 node test/check.mjs
 ```
-Takes about two and a half minutes. Builds 54 log books, journals and puzzle books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall).
+Takes about three minutes. Builds 68 log books, journals, puzzle books and coloring books into `test/out/` and checks page count, page size, margins, font size and embedded fonts, and that every puzzle answer is right (one solution per sudoku, every word where the solution shows it, no maze path through a wall), and that coloring pictures sit on right-hand pages with an empty back.
 `test/preview.html` shows the first three pages side by side.
 
 ## Files

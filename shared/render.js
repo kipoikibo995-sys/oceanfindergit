@@ -5,6 +5,8 @@
      { t: 'dot',  x, y, r, gray }
      { t: 'text', x, y, s, size, bold, align, maxW, gray }   y is the baseline
      { t: 'tpl',  key }      draws book.templates[key]; in the PDF its lines are stored once
+     { t: 'path', d, w, gray, box }   d: an SVG path in page points (M L Q C Z, absolute); box: [x0, y0, x1, y1]
+     { t: 'image', key, x, y, w, h }  draws book.images[key]: { bytes, type: 'png' | 'jpg', bitmap (preview only) }
    Units are points, origin at the top left of the page. */
 (function (root) {
   'use strict';
@@ -39,7 +41,7 @@
     return out;
   }
 
-  // book: { wPt, hPt, pages: [[step...]], templates }  ->  { bytes, cut: [texts that had to be cut] }
+  // book: { wPt, hPt, pages: [[step...]], templates, images }  ->  { bytes, cut: [texts that had to be cut], seeThrough: pictures with a see-through background }
   async function toPdf(book, libs) {
     libs = libs || {};
     var PDFLib = libs.PDFLib || root.PDFLib, fontkit = libs.fontkit || root.fontkit, fonts = libs.fonts || root.OCEAN_FONTS;
@@ -50,10 +52,23 @@
     var bold = await doc.embedFont(bytes(fonts.bold), { subset: false });
     var g = PDFLib.grayscale, H = book.hPt, cut = [];
 
+    // pictures the customer brought: each file goes into the PDF once
+    var pics = {}, names = Object.keys(book.images || {});
+    for (var n = 0; n < names.length; n++) {
+      var im = book.images[names[n]];
+      pics[names[n]] = im.type === 'jpg' ? await doc.embedJpg(im.bytes) : await doc.embedPng(im.bytes);
+    }
+
     function shapes(page, steps) {
+      var round = false;
       for (var i = 0; i < steps.length; i++) {
         var o = steps[i];
-        if (o.t === 'line') {
+        if (o.t === 'path') {
+          if (!round) { page.pushOperators(PDFLib.setLineJoin(PDFLib.LineJoinStyle.Round)); round = true; }
+          page.drawSvgPath(o.d, { x: 0, y: H, borderWidth: lineW(o.w), borderColor: g(o.gray || 0), borderLineCap: PDFLib.LineCapStyle.Round });
+        } else if (o.t === 'image') {
+          if (pics[o.key]) page.drawImage(pics[o.key], { x: o.x, y: H - o.y - o.h, width: o.w, height: o.h });
+        } else if (o.t === 'line') {
           page.drawLine({ start: { x: o.x1, y: H - o.y1 }, end: { x: o.x2, y: H - o.y2 }, thickness: lineW(o.w), color: g(o.gray || 0) });
         } else if (o.t === 'rect') {
           var r = { x: o.x, y: H - o.y - o.h, width: o.w, height: o.h };
@@ -100,7 +115,11 @@
       shapes(page, steps);
       texts(page, steps);
     }
-    return { bytes: await doc.save(), cut: cut };
+    var out = await doc.save(), seeThrough = 0;
+    if (names.length) doc.context.enumerateIndirectObjects().forEach(function (pair) { // pictures that kept a see-through background
+      if (pair[1] && pair[1].dict && pair[1].dict.has(PDFLib.PDFName.of('SMask'))) seeThrough++;
+    });
+    return { bytes: out, cut: cut, seeThrough: seeThrough };
   }
 
   // Browser only: load the same font the PDF uses, so the preview matches the print.
@@ -131,7 +150,15 @@
     var steps = flat(book, pageIndex), cut = [];
     for (var i = 0; i < steps.length; i++) {
       var o = steps[i];
-      if (o.t === 'line') {
+      if (o.t === 'path') {
+        c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.w); c.lineJoin = 'round'; c.lineCap = 'round';
+        c.stroke(new Path2D(o.d));
+        c.lineJoin = 'miter'; c.lineCap = 'butt';
+      } else if (o.t === 'image') {
+        var im = (book.images || {})[o.key];
+        if (im && im.bitmap) c.drawImage(im.bitmap, o.x, o.y, o.w, o.h);
+        else { c.fillStyle = '#eee'; c.fillRect(o.x, o.y, o.w, o.h); }
+      } else if (o.t === 'line') {
         c.strokeStyle = gray(o.gray); c.lineWidth = lineW(o.w);
         c.beginPath(); c.moveTo(o.x1, o.y1); c.lineTo(o.x2, o.y2); c.stroke();
       } else if (o.t === 'rect') {

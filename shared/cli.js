@@ -14,7 +14,7 @@ const FLAGS = ['help', 'no-numbers', 'no-owner', 'no-copyright', 'no-how-to', 'n
 const PAGES_HELP = '  --pages      24 to 828 (590 for 8.5x11), made even   (default 120)';
 const COMMON_HELP = `  --title      book title
   --subtitle   line under the title on the title page
-  --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9)
+  --trim       ${KDP.TRIMS.map(t => t.id).join(', ')}   (default 6x9; coloring books 8.5x11)
   --no-numbers no page numbers        --no-owner   no "This book belongs to" lines
   --author     author or pen name: printed on the title page and the copyright page
   --year       copyright year   (default: this year)
@@ -70,12 +70,12 @@ async function run(spec) {
       o = JSON.parse(JSON.stringify(p));
       delete o.id; delete o.name;
     }
-    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles.');
+    if (spec.noPages && a.pages) throw new Error('--pages is not used here: the page count comes from the number of puzzles or pictures.');
     if (a.title != null) o.title = a.title;
     if (a.subtitle != null) o.subtitle = a.subtitle;
     if (!o.title) throw new Error('--title is missing.');
     if (a.trim && !KDP.TRIMS.some(t => t.id === a.trim)) throw new Error('Unknown trim "' + a.trim + '". Use one of: ' + KDP.TRIMS.map(t => t.id).join(', '));
-    o.trim = a.trim || '6x9';
+    o.trim = a.trim || spec.trim || o.trim || '6x9';
     o.pages = a.pages ? parseInt(a.pages, 10) : 120;
     if (a.pages && !(o.pages > 0)) throw new Error('--pages must be a number.');
     o.pageNumbers = !a['no-numbers'];
@@ -100,6 +100,7 @@ async function run(spec) {
 
     book.warnings.forEach(w => warnings.push(w));
     if (a.pages && s.pages !== o.pages) warnings.push('Page count changed from ' + o.pages + ' to ' + s.pages + ' (KDP: 24 to ' + s.trim.maxPages + ' for this size, even).');
+    if (res.seeThrough) warnings.push(res.seeThrough + ' picture(s) have a see-through background. KDP flattens it when it prints: check those pages in KDP\'s Print Previewer, or save the pictures with a white background.');
     res.cut.forEach(c => warnings.push('"' + c + '" does not fit and is cut. Shorten it or give it more room.'));
 
     // The same book opened in the web page, for the customer to look at and change.

@@ -1,4 +1,4 @@
-// Builds log books and journals and checks each PDF against the KDP rules in shared/kdp.js.
+// Builds log books, journals, puzzle books and coloring books and checks each PDF against the KDP rules in shared/kdp.js.
 // Run: node test/check.mjs      (sample PDFs land in test/out/)
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -16,6 +16,19 @@ const Logbook = require('../logbook/logbook.js');
 const Journal = require('../journal/journal.js');
 const Puzzle = require('../puzzle/puzzle.js');
 const Gen = require('../puzzle/generate.js');
+const Coloring = require('../coloring/coloring.js');
+const zlib = require('node:zlib');
+
+// A small PNG made here, so the "own pictures" path is tested without shipping picture files.
+function png(w, h, alpha) {
+  const ch = alpha ? 4 : 1, raw = Buffer.alloc((w * ch + 1) * h, alpha ? 0 : 255); // see-through background when alpha
+  for (let y = 0; y < h; y++) { raw[y * (w * ch + 1)] = 0; for (let x = 0; x < w; x++) if ((x % 40 < 3) || (y % 40 < 3)) raw[y * (w * ch + 1) + 1 + x * ch + (alpha ? 3 : 0)] = alpha ? 255 : 0; }
+  const crcT = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (const v of b) c = crcT[(c ^ v) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = alpha ? 6 : 0;
+  return new Uint8Array(Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+}
 
 const out = path.join(here, 'out');
 fs.mkdirSync(out, { recursive: true });
@@ -30,6 +43,10 @@ for (const p of Puzzle.PRESETS) for (const [trim, difficulty, seed] of [['6x9', 
 cases.push({ id: 'puzzle-few', maker: Puzzle, title: 'Tiny', type: 'wordsearch', seed: 5, trim: '6x9', lists: ['Pets: cat, dog, ox, hamster, a-very-long-word-that-cannot-fit-anywhere, cat', 'no title, just, some, words, here, okay'] });
 cases.push({ id: 'puzzle-many', maker: Puzzle, title: 'Many', type: 'sudoku', count: 5000, seed: 6, trim: '8.5x11' });
 cases.push({ id: 'puzzle-odd', maker: Puzzle, title: 'Odd', type: 'maze', count: 31, seed: 7, trim: '7x10', difficulty: 'hard' });
+for (const p of Coloring.PRESETS.slice(0, 3)) for (const [trim, level, seed] of [['8.5x11', 'medium', 21], ['6x9', 'simple', 22], ['8x10', 'detailed', 23]]) cases.push({ ...p, id: 'coloring-' + p.id + '-' + level, maker: Coloring, trim, level, seed, count: 24 });
+cases.push({ id: 'coloring-two-sided', maker: Coloring, title: 'Both sides', source: 'mix', count: 31, seed: 24, trim: '8.5x11', oneSided: false, border: true, pageNumbers: true, testPage: false });
+cases.push({ id: 'coloring-many', maker: Coloring, title: 'Many', source: 'mandala', count: 5000, seed: 25, trim: '8.5x11', level: 'simple' });
+cases.push({ id: 'coloring-own', maker: Coloring, title: 'Own pictures', source: 'own', trim: '8.5x11', border: true, images: [...Array(12)].map((_, i) => ({ name: 'page-' + (i + 1) + '.png', bytes: i === 1 ? png(300, 200, false) : i === 2 ? png(400, 900, true) : png(600, 800, false) })).concat([{ name: 'notes.txt', bytes: new Uint8Array(40) }]) });
 const full = { author: 'A Very Long Pen Name For An Author Of Many Books', year: 2026, about: ['First paragraph about the author, long enough to wrap over more than one line on a small page.', 'Second paragraph.'], alsoBy: ['Book one', 'Book two', 'Book three'] };
 const bare = { copyrightPage: false, howTo: false, contentsPage: false, thanksPage: false };
 cases.push({ ...Logbook.PRESETS[1], ...full, id: 'extras-full-log', trim: '5x8', pages: 24 });
@@ -38,6 +55,8 @@ cases.push({ ...Journal.PRESETS[3], ...full, howTo: ['My own how-to text.'], id:
 cases.push({ ...Journal.PRESETS[5], ...bare, id: 'extras-bare-journal', maker: Journal, trim: '6x9', pages: 30 });
 cases.push({ ...Puzzle.PRESETS[0], ...full, id: 'extras-full-puzzle', maker: Puzzle, trim: '5x8', count: 30, seed: 3 });
 cases.push({ ...Puzzle.PRESETS[2], ...bare, id: 'extras-bare-puzzle', maker: Puzzle, trim: '6x9', count: 30, seed: 4 });
+cases.push({ ...Coloring.PRESETS[0], ...full, id: 'extras-full-coloring', maker: Coloring, trim: '6x9', count: 12, seed: 26 });
+cases.push({ ...Coloring.PRESETS[1], ...bare, id: 'extras-bare-coloring', maker: Coloring, trim: '8.5x11', count: 12, seed: 27 });
 cases.push({ ...Logbook.PRESETS[1], trim: '8.5x11', pages: 200 });
 cases.push({ ...Logbook.PRESETS[2], trim: '5x8', pages: 24 });
 cases.push({ ...Logbook.PRESETS[3], trim: '8.5x11', pages: 9999 });   // must clamp to 590
@@ -48,9 +67,21 @@ for (const c of cases) {
   const name = `${c.id} ${c.trim} ${c.pages || ''}`;
   const book = (c.maker || Logbook).build(c);
   const s = book.setup, t = s.trim;
-  const { bytes, cut } = await Render.toPdf(book, { PDFLib, fontkit, fonts });
+  const { bytes, cut, seeThrough } = await Render.toPdf(book, { PDFLib, fontkit, fonts });
+  if (seeThrough !== (c.id === 'coloring-own' ? 1 : 0)) fail(name, seeThrough + ' see-through pictures found');
   fs.writeFileSync(path.join(out, c.id + '-' + book.fileName), bytes);
-  if (book.pages.some((_, i) => i > 0 && Render.flat(book, i).length < 3)) fail(name, 'a page is almost empty');
+  if (book.kind !== 'coloring' && book.pages.some((_, i) => i > 0 && Render.flat(book, i).length < 3)) fail(name, 'a page is almost empty');
+
+  // 0a. coloring books: the right number of pictures; on one-sided books each is on a right-hand page with an empty back
+  if (book.kind === 'coloring') {
+    const pic = i => book.pages[i].some(o => o.t === 'path' || o.t === 'image');
+    const at = book.pages.map((_, i) => i).filter(pic);
+    if (at.length !== book.count) fail(name, `${at.length} pictures, expected ${book.count}`);
+    if (book.oneSided && at.some(i => i % 2 || book.pages[i + 1].length)) fail(name, 'a picture is on a left-hand page or its back is not empty');
+    let run = 0; book.pages.forEach((p, i) => { run = p.length ? 0 : run + 1; if (run > 2 && i < book.pages.length - 10) fail(name, 'more than two empty pages in a row'); });
+    for (const i of at) for (const o of book.pages[i]) if (o.t === 'path' && (!/^[MLQCZ0-9 .\-]+$/.test(o.d) || o.w < KDP.MIN_LINE_PT)) fail(name, 'a drawing is broken or its line is too thin');
+    if (c.id === 'coloring-own' && (book.count !== 12 || book.warnings.length !== 2)) fail(name, 'own pictures: expected 12 pictures and 2 warnings, got ' + book.count + ' and ' + book.warnings.length);
+  }
 
   // 0. puzzles: every answer in the book is right
   for (const it of book.items || []) {
@@ -80,7 +111,8 @@ for (const c of cases) {
   const ix = book.index || {};
   if (c.id.startsWith('extras-bare') && (ix.copyright != null || ix.howto != null || ix.contents != null || ix.last != null)) fail(name, 'a switched-off page is still there');
   if (c.id.startsWith('extras-full')) {
-    if (ix.copyright !== 1 || ix.last !== book.pages.length - 1 || ix.howto == null) fail(name, 'an extra page is missing');
+    const end = book.pages.length - (book.kind === 'coloring' ? 2 : 1); // a coloring book may close with one empty page to stay even
+    if (ix.copyright !== 1 || ix.last < end || ix.howto == null) fail(name, 'an extra page is missing');
     const words = i => Render.flat(book, i).filter(o => o.t === 'text').map(o => o.s).join(' ');
     if (!words(0).includes(c.author) || !words(1).includes('2026') || !words(ix.last).includes('Book three')) fail(name, 'author, year or book list is not printed');
   }
@@ -103,8 +135,8 @@ for (const c of cases) {
     const right = i % 2 === 0;
     const minX = right ? gut : edge, maxX = W - (right ? edge : gut);
     for (const o of steps) {
-      const xs = o.t === 'line' ? [o.x1, o.x2] : o.t === 'rect' ? [o.x, o.x + o.w] : o.t === 'dot' ? [o.x - o.r, o.x + o.r] : [o.x];
-      const ys = o.t === 'line' ? [o.y1, o.y2] : o.t === 'rect' ? [o.y, o.y + o.h] : o.t === 'dot' ? [o.y - o.r, o.y + o.r] : [o.y - o.size, o.y];
+      const xs = o.t === 'path' ? [o.box[0], o.box[2]] : o.t === 'line' ? [o.x1, o.x2] : o.t === 'rect' || o.t === 'image' ? [o.x, o.x + o.w] : o.t === 'dot' ? [o.x - o.r, o.x + o.r] : [o.x];
+      const ys = o.t === 'path' ? [o.box[1], o.box[3]] : o.t === 'line' ? [o.y1, o.y2] : o.t === 'rect' || o.t === 'image' ? [o.y, o.y + o.h] : o.t === 'dot' ? [o.y - o.r, o.y + o.r] : [o.y - o.size, o.y];
       if (Math.min(...xs) < minX - 0.01 || Math.max(...xs) > maxX + 0.01 || Math.min(...ys) < edge - 0.01 || Math.max(...ys) > H - edge + 0.01) {
         fail(name, `page ${i + 1}: ${o.t} outside the margins`); return;
       }
